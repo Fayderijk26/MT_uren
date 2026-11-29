@@ -370,6 +370,8 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 
 **Volgorde na ronde 15** (besluit eigenaar 24 november): eerst rondes 16 t/m 18, daarna ronde 8 (echte database). Alles hieronder is **nog niet gebouwd** en heeft open vragen; eerst beantwoorden, dan bouwen.
 
+**Stand 29 november: V2 staat even stil.** De eigenaar ontwerpt eerst een V3 met een veel eenvoudigere beschikbaarheid (zie `docs/V3-PLAN.md`; nog niet besloten, nog niet gebouwd). **Gaan we later toch verder met V2, dan moet er sowieso nog een vakantie-functie in:** vakantieweken (ronde 18) én vakantie aanvragen voor een periode (van … tot …).
+
 **Ronde 16: feestjes in het rooster** (nog niet gebouwd)
 - Per dag het **aantal feestjes**. De bedrijfsleider en leidinggevenden vullen het in en passen het aan. Het staat klein onder de datum in het teamrooster (alleen voor leiding en bedrijfsleider).
 - Bij een medewerker een vinkje **Kan feestjes doen** (de bedrijfsleider zet het).
@@ -384,7 +386,7 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - In het **weekend en in vakanties** een **toiletlijst**: de wc's worden 3 keer per dag schoongemaakt. Voor elke ronde kiest de app iemand die die dag werkt, **niet iemand die in de keuken staat**, en de app wisselt af zodat niet steeds dezelfde mensen het doen.
 - *Open vragen:* zie hoofdstuk 5, "Toiletlijst".
 
-**Ronde 18: vakantieweken** (nog niet gebouwd)
+**Ronde 18: vakantieweken** (nog niet gebouwd; moet er sowieso in als we met V2 doorgaan)
 - De bedrijfsleider zet **vakantieweken** in de app (bijvoorbeeld de kerstvakantie).
 - In een vakantieweek geldt voor oproepkrachten: **niets opgegeven betekent beschikbaar**. Ze geven aan welke dagen ze echt niet kunnen, **maximaal 2 à 3 dagen**. Meer vrij kan alleen met een vrij-aanvraag, **21 dagen van tevoren**.
 - **Herinnering een maand van tevoren**: "Week … en … zijn vakantie. We kunnen alle handjes gebruiken. Geef aan wanneer je niet kunt werken." In de app op Vandaag; als mail of pushmelding pas na ronde 8 en 11.
