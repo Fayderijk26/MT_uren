@@ -70,6 +70,15 @@ test('10 feestjes: minstens 2 feestjesmensen; de leiding telt niet mee. Alleen e
  assert.doesNotMatch(weekPage(db,{day:saturday},false,person(db,'eva')),/Te weinig feestjesmensen/);
 });
 
+test('De lounge vraagt nog een feestjesmedewerker extra: 8 feestjes + lounge is minstens 3',t=>{
+ at(t);
+ let db=canParty(apply(pilotRoster(),'eva','setParties',{date:saturday,count:'8',lounge:'ja'}),'isis','elise');
+ db=draft(draft(db,'isis','Vloer'),'elise','Keuken');
+ assert.deepEqual([partyStaff(db,saturday).need,partyStaff(db,saturday).short],[3,true]);
+ const lounge=apply(pilotRoster(),'eva','setParties',{date:saturday,count:'0',lounge:'ja'});
+ assert.equal(partyStaff(lounge,saturday).need,1);
+});
+
 test('Vandaag ziet de dagleiding hoeveel feestjes er zijn en wie ze kan doen',t=>{
  // Zaterdag 21 november werken Iris (leiding), Elise en Isis.
  at(t,'2026-11-21');
