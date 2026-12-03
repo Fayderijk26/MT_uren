@@ -1,5 +1,5 @@
 import {today,leads,ownTodo,toReview,offersFor,teamMissing,busy,ended,extraToDecide,sickList,sickToDecide,
- tracksHours,mustRead,monday} from './model.js';
+ tracksHours,mustRead,monday,holidayNotices,add} from './model.js';
 import {card,line,name,clock,dateLabel,button,sortDate,requestName,requestChip,requestLength,chip,h,sickButton,
  leaveNames,sickStatus,sickDecision} from './view.js';
 import {askText,reasonText,offerTitle} from './offers.js';
@@ -76,11 +76,29 @@ function myShift(db,actor,mine,day){
  if(current.length)return card('Mijn dienst vandaag',current.map(s=>ownRow(db,actor,s)).join(''));
  return next?card('Eerstvolgende dienst',nextLine(db,actor,next)):'';
 }
+// Vakantie (ronde 18): oproepkrachten geven door wanneer ze niet kunnen; vaste medewerkers: kun je extra werken?
+function ranges(dates){
+ const out=[];
+ for(const d of dates){const last=out.at(-1);if(last&&add(last[1],1)===d)last[1]=d;else out.push([d,d])}
+ return out.map(([a,b])=>a===b?dateLabel(a):dateLabel(a)+' t/m '+dateLabel(b)).join(', ');
+}
+function holidayCards(db,actor){
+ return holidayNotices(db,actor.id).map(n=>{
+  const v=n.period,span=dateLabel(v.from)+' – '+dateLabel(v.through);
+  if(!n.oncall)return card(h(v.name),'<p>'+h(span+' is het '+v.name+'. Kun je extra werken? Geef je extra'
+   +' beschikbaarheid op.')+'</p>'+button('Extra beschikbaarheid opgeven','extra',v.from));
+  const free=n.free.length?'<p>'+h('Je hebt al vrij op '+ranges(n.free)+'.')+'</p>':'';
+  return card(h(v.name+': '+span),'<p>'+h('Geef uiterlijk '+dateLabel(n.deadline)+' door wanneer je niet kunt.'
+   +' Geef je niets door, dan ben je de hele dag beschikbaar. Je vaste beschikbaarheid geldt in deze weken niet.')
+   +'</p><p class="hint">Je kunt per week maximaal 3 hele dagen niet beschikbaar opgeven.</p>'+free
+   +button('Naar mijn rooster','page','mine',true));
+ }).join('');
+}
 // 2. Wat moet ik nog doen en welke aanvragen lopen er.
 function todoCards(db,actor,mine,day){
  const admin=actor.role==='admin';
  const open=ownTodo(db,actor,day).filter(s=>s.date!==day); // vandaag staat al bovenaan
- let html=open.length?card('Nog in te vullen',open.map(s=>ownRow(db,actor,s)).join('')):'';
+ let html=holidayCards(db,actor)+(open.length?card('Nog in te vullen',open.map(s=>ownRow(db,actor,s)).join('')):'');
  const offers=offersFor(db,actor);
  if(offers.length)html+=card(admin?'Reactie op voorstel':'Vraag om te werken',offers.map(o=>offerRow(db,o)).join(''));
  const standby=db.shifts.filter(s=>s.deadline&&(admin?s.date<=day:s.user===actor.id&&s.date>=day));

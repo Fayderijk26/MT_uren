@@ -19,11 +19,14 @@ export function interval(row){
   const time=/^([01]\d|2[0-3]):[0-5]\d$/;
   check(time.test(row.start)&&time.test(row.end)&&row.start<row.end,'Controleer de begin- en eindtijd.');
 }
-export function ruleFor(db,s){
+// holiday: in een vakantie geldt voor een oproepkracht niet de vaste beschikbaarheid maar de hele dag (ronde 18).
+// Met holiday=false: alleen de vaste beschikbaarheid (voor "is dit een vaste werkdag?").
+export function ruleFor(db,s,holiday=true){
   const exact=db.extra.find(r=>r.user===s.user&&r.date===s.date);
   const weekly=db.rules.filter(r=>r.user===s.user&&r.weekday===weekday(s.date)&&r.date<=s.date)
    .sort((a,b)=>b.date.localeCompare(a.date))[0];
   if(exact)return exact;
+  if(holiday&&holidayFor(db,s.user,s.date))return {user:s.user,date:s.date,...dayTimes(s.date),holiday:true};
   if(weekly?.fortnightly){
    const weeks=(Date.parse(monday(s.date))-Date.parse(monday(weekly.date)))/604800000;
    if(weeks%2!==0)return undefined;
@@ -225,6 +228,79 @@ function setDay({db,admin,actor,p}){
  }
  db.days.push(entry);
 }
+// Vakanties en drukke dagen (ronde 18): {id, from, through, kind, name, by, at} in db.periods.
+// Feestdag en studiedag zijn alleen een label. Vakantie: oproepkrachten zijn standaard de hele dag beschikbaar.
+export const PERIOD_KINDS={vakantie:'Vakantie',feestdag:'Feestdag',studiedag:'Studiedag'};
+export const periodsOn=(db,date)=>(db.periods||[]).filter(x=>x.from<=date&&x.through>=date);
+export const holidayOn=(db,date)=>periodsOn(db,date).find(x=>x.kind==='vakantie');
+const isOncall=(db,user)=>db.people.some(p=>p.id===user&&p.contract==='uren'&&p.active!==false);
+export const holidayFor=(db,user,date)=>isOncall(db,user)?holidayOn(db,date):undefined;
+// Niet beschikbaar doorgeven kan tot 3 weken voor de vakantie begint; per week maximaal 3 hele dagen.
+export const holidayDeadline=v=>add(v.from,-21);
+export const HOLIDAY_OFF_MAX=3;
+export const holidayOffLeft=(db,user,date)=>HOLIDAY_OFF_MAX-db.extra.filter(e=>e.user===user&&e.off&&e.date!==date
+ &&monday(e.date)===monday(date)&&holidayFor(db,user,e.date)).length;
+const longDate=d=>new Intl.DateTimeFormat('nl-NL',{day:'numeric',month:'long',timeZone:'UTC'})
+ .format(new Date(d+'T12:00Z'));
+export const HOLIDAY_FULL='Je hebt deze week al 3 dagen niet beschikbaar opgegeven. In de vakantie kunnen we alle'
+ +' handjes gebruiken. Kun je wel een deel van de dag? Lukt het echt niet, vraag dan vrij aan.';
+// Een deel van de dag of de hele dag niet: tot de deadline. De hele dag beschikbaar kan altijd.
+function holidayAvailability(db,actor,p,start,end){
+ const v=holidayFor(db,actor.id,p.date),std=dayTimes(p.date);
+ const less=p.off||(start||std.start)>std.start||(end||std.end)<std.end;
+ check(!less||today()<=holidayDeadline(v),'Doorgeven kon tot en met '+longDate(holidayDeadline(v))
+  +'. Kun je echt niet? Vraag dan vrij aan.');
+ check(!p.off||holidayOffLeft(db,actor.id,p.date)>0,HOLIDAY_FULL);
+ db.extra=db.extra.filter(x=>x.user!==actor.id||x.date!==p.date);
+ db.extra.push(p.off?{user:actor.id,date:p.date,off:true}
+  :{user:actor.id,date:p.date,start:start||std.start,end:end||std.end});
+}
+function setPeriod({db,admin,actor,p}){
+ check(admin,'Alleen de bedrijfsleider zet vakanties en drukke dagen.');
+ db.periods??=[];
+ if(p.remove){db.periods=db.periods.filter(x=>x.id!==p.remove);return}
+ check(Object.hasOwn(PERIOD_KINDS,p.kind),'Kies vakantie, feestdag of studiedag.');
+ const name=String(p.name||'').trim(),through=p.through||p.from;
+ check(name&&name.length<=40,'Geef de periode een naam.');
+ const date=/^\d{4}-\d{2}-\d{2}$/;
+ check(date.test(p.from||'')&&date.test(through)&&through>=p.from,'Controleer de datums.');
+ db.periods.push({id:crypto.randomUUID(),from:p.from,through,kind:p.kind,name,by:actor.id,
+  at:new Date().toISOString()});
+}
+// Op Vandaag (ronde 18): oproepkrachten 4 weken voor de vakantie tot de deadline; vaste medewerkers een maand
+// ervoor tot de vakantie begint. free: dagen in de vakantie met goedgekeurd vrij.
+export function holidayNotices(db,user,day=today()){
+ const p=db.people.find(x=>x.id===user);
+ if(!p||p.role==='admin'||p.active===false)return [];
+ const oncall=p.contract==='uren';
+ return (db.periods||[]).filter(v=>v.kind==='vakantie'&&(oncall?day>=add(v.from,-28)&&day<=holidayDeadline(v)
+  :day>=add(v.from,-30)&&day<v.from)).map(v=>{
+  const free=[];
+  for(let d=v.from;d<=v.through;d=add(d,1))if(db.requests.some(r=>r.kind==='leave'&&r.user===user
+   &&r.status==='approved'&&freeWindows(r,d).length))free.push(d);
+  return {period:v,oncall,deadline:holidayDeadline(v),free};
+ });
+}
+// Overzicht voor de bedrijfsleider: per vakantiedag wie van de oproepkrachten beschikbaar is (met tijden),
+// wie niet kan, wie vrij heeft en wie al is ingepland. silent: nog niets opgegeven in de hele vakantie.
+export function holidayOverview(db,v,dates){
+ const people=activePeople(db).filter(p=>p.contract==='uren');
+ const days=dates.filter(d=>d>=v.from&&d<=v.through).map(date=>{
+  const row={date,available:[],off:[],free:[],planned:[]};
+  for(const p of people){
+   const s={user:p.id,date},rule=ruleFor(db,s);
+   if(db.shifts.concat(db.drafts).some(x=>x.user===p.id&&x.date===date))row.planned.push(p.id);
+   else if(db.requests.some(r=>r.kind==='leave'&&r.user===p.id&&r.status!=='rejected'&&freeWindows(r,date).length))
+    row.free.push(p.id);
+   else if(rule.off)row.off.push(p.id);
+   else row.available.push({user:p.id,start:rule.start,end:rule.end,whole:!!rule.holiday});
+  }
+  return row;
+ });
+ const said=p=>db.extra.some(e=>e.user===p.id&&e.date>=v.from&&e.date<=v.through)
+  ||db.requests.some(r=>r.kind==='leave'&&r.user===p.id&&r.date<=v.through&&r.through>=v.from);
+ return {days,silent:people.filter(p=>!said(p)).map(p=>p.id)};
+}
 // Norm tot nu toe: in de lopende maand de maandnorm naar rato van de kalenderdagen tot en met vandaag.
 // Een voorbije maand: de hele norm; een maand die nog moet komen: 0.
 export function normSoFar(db,user,month,day=today()){
@@ -264,7 +340,7 @@ function checkSpecial(p){
 // Vakantiedagen (SPEC 9g): een verlofdag is 1 dag. Een dag telt als die persoon er een vaste werkdag heeft
 // (vaste beschikbaarheid, niet Niet beschikbaar), ook bij een deel van de dag.
 // Vaste werkdag volgens de vaste beschikbaarheid. Een dag dat het park dicht is, telt niet als verlofdag (ronde 12).
-const ruleDay=(db,user,date)=>{const r=ruleFor({...db,extra:[]},{user,date});return !!r&&!r.off};
+const ruleDay=(db,user,date)=>{const r=ruleFor({...db,extra:[]},{user,date},false);return !!r&&!r.off};
 const fixedDay=(db,user,date)=>ruleDay(db,user,date)&&!closedDay(db,date);
 const fixedDates=(db,r,from='',to='9999')=>{
  const out=[];
@@ -451,8 +527,9 @@ function reopenHours({db,actor,p,s}){
 }
 
 // Oproepkracht vraagt vrij op een vaste dag (ronde 13): eerst de vraag of een andere dag wel kan.
+// In een vakantie geldt de vaste dag niet (ronde 18): dan geen vraag.
 export const needsInstead=(db,user,date,through=date)=>db.people.find(x=>x.id===user)?.contract==='uren'
- &&leaveDays(db,{user,date,through})>0;
+ &&fixedDates(db,{user,date,through}).some(d=>!holidayOn(db,d));
 const INSTEAD='Kan je een andere dag toevallig wel werken? Kies ja met de dag(en) of nee.';
 function insteadDays(db,user,p,through){
  if(p.instead==='nee')return [];
@@ -473,6 +550,8 @@ function recordAvailability({db,actor,op,p}){
   if(op==='weekly')check(Number.isInteger(+p.weekday)&&+p.weekday>=1&&+p.weekday<=7,'Kies een weekdag.');
   if(op==='extra'){
    check(!db.shifts.some(s=>s.user===actor.id&&s.date===p.date),'Je bent op deze dag al ingepland.');
+   // Oproepkracht in een vakantie (ronde 18): geen aanvraag nodig, wel een deadline en een maximum.
+   if(holidayFor(db,actor.id,p.date)){holidayAvailability(db,actor,p,start,end);return}
    // Niet beschikbaar (ronde 13): alleen op een dag die geen vaste werkdag is; geen goedkeuring, geen melding.
    check(!p.off||!ruleDay(db,actor.id,p.date),'Dit is een vaste werkdag. Vraag vrij aan.');
    const std=dayTimes(p.date);
@@ -665,7 +744,8 @@ function planFromRules({db,admin,p}){
  const week=monday(p.week),rows=[];
  for(const person of activePeople(db))for(let i=0;i<7;i++){
   const date=add(week,i),rule=ruleFor(db,{user:person.id,date});
-  if(!rule||rule.off)continue;
+  // Oproepkrachten in een vakantie: iedereen is beschikbaar, de bedrijfsleider plant ze zelf in (ronde 18).
+  if(!rule||rule.off||holidayFor(db,person.id,date))continue;
   const row={user:person.id,date,start:rule.start,end:rule.end,area:areaFor(db,person.id)};
   const free=freeRequests(db,row).filter(r=>r.status==='approved').flatMap(r=>freeWindows(r,date));
   rows.push(...free.reduce((parts,w)=>parts.flatMap(part=>remaining(part,w)),[row]));
@@ -769,7 +849,7 @@ function publishDrafts({db,actor,admin,p:input}){
 export function extraState(db,e){
  if(db.shifts.some(s=>s.user===e.user&&s.date===e.date&&!s.deadline&&intersects(s,e)))return 'planned';
  if(e.declined)return 'declined';
- if(e.off)return '';
+ if(e.off||holidayFor(db,e.user,e.date))return '';
  return e.date>=today()&&published(db,e.date)?'waiting':'';
 }
 export const extraToDecide=db=>db.extra.filter(e=>extraState(db,e)==='waiting');
@@ -845,7 +925,7 @@ function setFixedDays(db,user,p){
  const days=[].concat(p.fixed).map(Number),from=p.fixedFrom||today();
  check(/^\d{4}-\d{2}-\d{2}$/.test(from)&&from>=today(),'Kies vandaag of later voor Geldig vanaf.');
  for(let n=1;n<=7;n++){
-  const date=add(from,(n-weekday(from)+7)%7),now=ruleFor({...db,extra:[]},{user,date});
+  const date=add(from,(n-weekday(from)+7)%7),now=ruleFor({...db,extra:[]},{user,date},false);
   const on=days.includes(n),start=p['start'+n]||weekTimes(n).start,end=p['end'+n]||weekTimes(n).end;
   if(on)interval({start,end});
   const same=on?now&&!now.off&&now.start===start&&now.end===end&&!now.fortnightly:!now||now.off;
@@ -992,6 +1072,7 @@ const actions={
   decide: decideRequest,
   draft: saveDraft,
   setDay,
+  setPeriod,
   publish: publishDrafts,
   weeklySave: saveWeekly,
   weeklyRead: readWeekly,
