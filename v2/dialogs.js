@@ -4,12 +4,12 @@ import {weeklyConflicts,needsQuestion,today,add,available,affected,remaining,TIM
  asPlanned,activePeople,futureShifts,AREAS,absentMinutes,tracksHours,fallbackShift,sickable,pauseFor,
  minutes,dayOf,mayEnter,missing,saldo,vacationLeft,leaveDays,dayTimes,dayInfo,closedPeople,ruleFor,weekday,
  weekTimes,weeklyFor,publishBlockers,holidayFor,holidayDeadline,holidayOffLeft,HOLIDAY_FULL,PERIOD_KINDS,
- freeWindows} from './model.js';
+ freeWindows,partiesOn,partyStaff} from './model.js';
 import {askText,reasonText,isExtra} from './offers.js';
 import {weeklyCard,weeklyTitle} from './weekly.js';
 import {h,button,form,field,pauseField,select,times,clock,dateLabel,name,weekNames,requestName,approvalText,
  duration,chip,requestLength,line,roleNames,areaChoice,sickButton,sickAskBody,leaveTypeField,sickStatus,
- sickDecision} from './view.js';
+ sickDecision,partyText} from './view.js';
 import {dayContent} from './calendar.js';
 import {availability} from './week.js';
 import {closeMonthBody} from './month.js';
@@ -52,6 +52,21 @@ function holidayChoice(db,actor,day){
  return '<p class="notice">Het is vakantie: we kunnen alle handjes goed gebruiken! Kun je misschien een deel van de'
   +' dag?</p>'+actions(button('Ik kan de hele dag niet','holidayOff',day))
   +'<p class="hint">Je kunt deze week nog '+(left===1?'1 hele dag':left+' hele dagen')+' niet beschikbaar opgeven.</p>';
+}
+// Feestjes op een dag (ronde 16): aantal en lounge. Voor de leiding en de bedrijfsleider.
+function parties(db,actor,date){
+ const e=partiesOn(db,date);
+ const body=field('Aantal feestjes','count','number',e?.count??0,'required min="0" max="60" step="1"')
+  +'<label class="check"><input type="checkbox" name="lounge" value="ja"'+(e?.lounge?' checked':'')
+  +'> Lounge afgehuurd</label><p class="hint">Iedereen ziet dit klein onder de datum in het rooster.</p>';
+ return {title:'Feestjes · '+dateLabel(date),body:form('setParties',body,'Opslaan',date)};
+}
+// Te weinig feestjesmensen (ronde 16): een waarschuwing, geen blokkade.
+function partyWarnings(db,week){
+ return Array.from({length:7},(_,i)=>add(week,i)).map(d=>({d,p:partyStaff(db,d)})).filter(x=>x.p.short)
+  .map(({d,p})=>'<p class="notice">Let op: '+h(dateLabel(d)+': '+partyText(p)+', '+p.staff.length
+   +(p.staff.length===1?' feestjesmedewerker':' feestjesmedewerkers')+' ingepland (minstens '+p.need+' nodig).')
+   +'</p>').join('');
 }
 // Vakanties en drukke dagen (ronde 18): de lijst, weghalen en toevoegen. Alleen de bedrijfsleider.
 function periods(db,actor){
@@ -329,7 +344,9 @@ function person(db,actor,id){
   +field('Contracturen per week','contractHours','number',p.contractHours,'required min="0" max="40" step="0.5"')
   +field('Telefoonnummer (niet verplicht)','phone','tel',p.phone||'','inputmode="tel"')
   +'<p class="hint">Alleen leiding en bedrijfsleider zien het nummer. Het wordt gebruikt voor Herinner.</p>'
-  +areaBoxes(p.areas||['Vloer'])+fixedBoxes(db,p.id)
+  +areaBoxes(p.areas||['Vloer'])
+  +'<label class="check"><input type="checkbox" name="parties" value="ja"'+(p.parties?' checked':'')
+  +'> Kan feestjes doen</label>'+fixedBoxes(db,p.id)
   +'<p class="hint">Vakantiedagen (alleen bij vast contract). Startsaldo: wat er dit jaar nog over is.</p>'
   +field('Vakantiedagen per jaar','vacationDays','number',p.vacationDays??'','min="0" step="0.5"')
   +field('Startsaldo vakantiedagen','leaveStartBalance','number',p.leaveStartBalance??'','min="0" step="0.5"')
@@ -453,7 +470,7 @@ function pubWeek(db,actor,week){
    +plain.map(s=>plainRow(db,s)).join('')+'</details>':'');
  const weekly=weeklyFor(db,week)?'<p class="notice">De weekly van deze week staat er al. Die blijft zoals hij is;'
   +' aanpassen kan onder het rooster.</p>':weeklyFields('weekly','');
- const body='<p>'+h(summary)+'</p>'+lists+check+weekly
+ const body='<p>'+h(summary)+'</p>'+partyWarnings(db,week)+lists+check+weekly
   +'<input type="hidden" name="through" value="'+end+'">';
  return {title:'Rooster publiceren',body:form('publish',body,'Publiceren',week)};
 }
@@ -497,7 +514,7 @@ export const dialogs={
  weeklyEdit,weeklyView,
  calendarDay,ownShift,shiftDetails,standby,unplanned,sickAsk,sickUndoAsk,sickPick,fillPick,norm,closeMonth,reopenMonth,
  decision,
- person,planFromRules,approveAll,extraDecision,pubWeek,proposal,saldo:saldoDialog,dayEdit,periods,
+ person,planFromRules,approveAll,extraDecision,pubWeek,proposal,saldo:saldoDialog,dayEdit,periods,parties,
  entry:(db,actor,id)=>hoursDialog(db,actor,id,'entry'),
  inspect:(db,actor,id)=>hoursDialog(db,actor,id,'inspect'),
  leave:(db,actor,id)=>availabilityDialog(db,actor,id,'leave'),

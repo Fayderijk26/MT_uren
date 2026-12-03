@@ -66,6 +66,9 @@ export const times=(s={})=>'<div class="pair">'+field('Van','start','time',s.sta
 export const form=(action,body,label,id='',primary=true)=>'<form data-op="'+action+'" data-id="'+h(id)+'">'+body
  +'<p role="alert" class="err"></p><button class="'+(primary?'primary':'secondary')+'">'+label+'</button></form>';
 export const name=(db,id)=>displayName(db,id);
+// Feestjes (ronde 16): "8 feestjes + lounge", "1 feestje" of alleen "Lounge".
+export const partyText=e=>!e?'':(e.count?(e.count===1?'1 feestje':e.count+' feestjes')+(e.lounge?' + lounge':'')
+ :e.lounge?'Lounge':'');
 export const moment=iso=>new Intl.DateTimeFormat('nl-NL',
  {timeZone:'Europe/Amsterdam',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
  .format(new Date(iso));

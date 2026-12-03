@@ -1,7 +1,7 @@
 import {today,leads,ownTodo,toReview,offersFor,teamMissing,busy,ended,extraToDecide,sickList,sickToDecide,
- tracksHours,mustRead,monday,holidayNotices,add} from './model.js';
+ tracksHours,mustRead,monday,holidayNotices,add,partiesOn,partyStaff} from './model.js';
 import {card,line,name,clock,dateLabel,button,sortDate,requestName,requestChip,requestLength,chip,h,sickButton,
- leaveNames,sickStatus,sickDecision} from './view.js';
+ leaveNames,sickStatus,sickDecision,partyText} from './view.js';
 import {askText,reasonText,offerTitle} from './offers.js';
 import {reviewRow,missingRow,missingByPerson} from './hours.js';
 // Eigen dienst: status als label; knop om in te vullen, aan te passen of te bekijken, en Ziek melden.
@@ -124,12 +124,23 @@ function todoCards(db,actor,mine,day){
  if(own.length)html+=card('Mijn aanvragen',own.map(ownRequestRow).join(''));
  return html;
 }
+// Feestjes vandaag (ronde 16), voor de leiding: hoeveel, wie ze kan doen en wie kan bijspringen.
+const names=ids=>ids.length<2?ids.join(''):ids.slice(0,-1).join(', ')+' en '+ids.at(-1);
+function partyLine(db,day){
+ const e=partiesOn(db,day);
+ if(!e)return '';
+ const p=partyStaff(db,day,false),sorted=ids=>ids.map(id=>name(db,id)).sort((a,b)=>a.localeCompare(b));
+ const text='Vandaag '+partyText(e)+'. Kunnen feestjes doen: '+(names(sorted(p.staff))||'niemand ingepland')+'.'
+  +(p.backup.length?' Leiding kan bijspringen: '+names(sorted(p.backup))+'.':'')
+  +(p.short?' Let op: minstens '+p.need+' nodig.':'');
+ return '<p class="partyline">'+h(text)+'</p>';
+}
 // 3. De rest: wie werkt er vandaag, de dienst daarna en roosterwijzigingen.
 function restCards(db,actor,mine,day){
  const onDuty=actor.role==='admin'||actor.role==='lead'&&leads(db,day).includes(actor.id);
  const team=db.shifts.filter(s=>!s.deadline&&s.date===day).sort(sortDate);
  const who=s=>line(name(db,s.user),clock(s)+' · '+s.area+(s.sick?' · Ziek gemeld':''));
- let html=onDuty?card('Wie werkt er vandaag?',team.map(who).join('')
+ let html=onDuty?card('Wie werkt er vandaag?',partyLine(db,day)+team.map(who).join('')
   ||'Er staan vandaag geen diensten gepland.'):'';
  const next=mine.find(s=>s.date>day);
  if(mine.some(s=>s.date===day)&&next)html+=card('Eerstvolgende dienst',nextLine(db,actor,next));

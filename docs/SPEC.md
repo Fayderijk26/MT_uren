@@ -59,7 +59,6 @@ Het gesprek met het bedrijf was op 24 november. De uitkomst staat in ronde 9 ("U
 - **Export:** wat het percentage bij een vast contract betekent (85% is waarschijnlijk 32 uur; hoeveel uur is dan 100%?). Of de export automatisch naar de loonadministratie gaat: voorlopig niet, alleen naar de bedrijfsleiders. *Navragen.*
 - **Herinnering extra beschikbaarheid** (eens per maand, voor medewerkers zonder vast contract): wel of niet? *Navragen.*
 - **Ziek bij oproepkrachten** (besloten 24 november): de bedrijfsleider kiest Doorbetalen of Wachtdag, net als bij vast. Gaat iemand ziek naar huis, dan vult die de gewerkte uren in (van … tot …) en wordt niet geregistreerd dat die ziek was.
-- **Feestjes (ronde 16):** hoeveel feestjes kan één feestjesmedewerker aan (dus vanaf hoeveel feestjes moet er een extra bij)? Moet die medewerker de hele dag werken, of tellen alleen de uren rond de feestjes? Waarschuwing of blokkade bij te weinig? Mogen medewerkers zelf het aantal feestjes zien? *Navragen.*
 - **Toiletlijst (ronde 17):** op welke tijden zijn de drie rondes? Moet die persoon op dat moment werken? Kiest de app helemaal zelf, of kan de dagleiding het aanpassen? Moet een ronde worden afgevinkt? Telt de dagleiding zelf mee? Wat is "vakantie" hier: de vakantieweken uit ronde 18? *Navragen.*
 - **Notities "Extra":** wat betekent elk punt, en hoort het in deze app? *Navragen.*
 - **Niet besproken, blijft zoals het nu is:** cao, toeslagen, vinkje jonger dan 18, privacygegevens en bewaartermijn, welke meldingen, accounts (wordt besproken bij ronde 8), loonpercentage bij ziekte (beslist de loonadministratie).
@@ -371,14 +370,17 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 
 **Besluit eigenaar 3 december:** geen V3. We maken V2 af. De beschikbaarheid blijft zoals hij is; alleen de vakanties en drukke dagen komen erbij (ronde 18, hieronder).
 
-**Ronde 16: feestjes in het rooster** (nog niet gebouwd)
-- Per dag het **aantal feestjes**. De bedrijfsleider en leidinggevenden vullen het in en passen het aan. Het staat klein onder de datum in het teamrooster (alleen voor leiding en bedrijfsleider).
-- Bij een medewerker een vinkje **Kan feestjes doen** (de bedrijfsleider zet het).
-- Bij het maken van het rooster een waarschuwing als er te weinig feestjesmensen zijn ingepland. Voorbeeld van de eigenaar: 10 feestjes → minimaal 2 à 3 medewerkers die feestjes kunnen doen.
-- Op Vandaag bij de leiding: "Vandaag 10 feestjes. Kunnen feestjes doen: A, B en C."
+**Ronde 16: feestjes in het rooster** (gebouwd 3 december; `setParties`, `partyStaff` in `model.js`, lijst `parties`)
+- Per dag het **aantal feestjes** en of de **lounge** is afgehuurd. De bedrijfsleider en alle leidinggevenden vullen het in en passen het aan (in het teamrooster op "+ feestjes" of op het aantal tikken). Aantal 0 zonder lounge: weg.
+- **Iedereen** ziet het klein onder de datum: "8 feestjes + lounge" (of "1 feestje", of "Lounge"), in het teamrooster en in Mijn rooster. Zonder woorden als "druk" (besluit eigenaar 3 december).
+- Bij een medewerker een vinkje **Kan feestjes doen** (de bedrijfsleider zet het, bij Medewerker wijzigen).
+- **Per feestjesmedewerker maximaal 5 feestjes** (besluit eigenaar): 10 feestjes → minstens 2. Iedereen met het vinkje die die dag is ingepland (of in het concept staat) telt mee, ook wie niet de hele dag werkt. Ziek gemeld en stand-by tellen niet.
+- **De leiding telt niet mee** (besluit eigenaar: de dagleiding doet vaak geen feestjes, maar kan het wel als het nodig is). Leidinggevenden en de bedrijfsleider met het vinkje staan apart als "Leiding kan bijspringen".
+- Te weinig: **alleen een waarschuwing** (besluit eigenaar). In het teamrooster onder de datum "Te weinig feestjesmensen: 1 van 2", en in het publiceervenster "Let op: za 12 dec: 10 feestjes, 1 feestjesmedewerker ingepland (minstens 2 nodig)." Publiceren kan gewoon.
+- Op Vandaag bij de leiding (kaart Wie werkt er vandaag?): "Vandaag 10 feestjes + lounge. Kunnen feestjes doen: A en B. Leiding kan bijspringen: C." Bij te weinig: "Let op: minstens 2 nodig."
+- **De lounge telt mee** (besluit eigenaar 3 december): een afgehuurde lounge vraagt één feestjesmedewerker extra. 8 feestjes + lounge → minstens 3.
 - Later misschien een koppeling met het reserveringssysteem (alleen als dat systeem dat toelaat).
-- Nieuw (voorstel): bij een persoon `parties` (ja/nee); een lijst `parties` met per datum het aantal.
-- *Open vragen:* zie hoofdstuk 5, "Feestjes".
+- Nieuw: bij een persoon `parties` (ja/nee); een lijst `parties` met `{date, count, lounge, by, at}`.
 
 **Ronde 17: dagleiding en toiletlijst** (nog niet gebouwd)
 - Bij de dagleiding op Vandaag: "Vandaag werken: A, B, C, D en E."

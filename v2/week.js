@@ -1,7 +1,7 @@
 import {today,add,monday,ruleFor,freeWindows,TIMES,availabilityConflict,mayPlanWeek,
- displayName,dayInfo,dayTimes,mustRead,periodsOn,holidayOverview} from './model.js';
+ displayName,dayInfo,dayTimes,mustRead,periodsOn,holidayOverview,partyStaff} from './model.js';
 import {weeklyCard} from './weekly.js';
-import {h,card,button,clock,dateLabel,areaMark,leaveShort} from './view.js';
+import {h,card,button,clock,dateLabel,areaMark,leaveShort,partyText} from './view.js';
 
 // Gevraagde andere tijden op een vaste werkdag (ronde 13): achter de vaste beschikbaarheid.
 export function availability(db,user,date){
@@ -69,6 +69,13 @@ export function dayMark(db,date){
   :'<span class="dayhours">Open '+h(d.open+'–'+d.close)+'</span>';
  return mark+periodsOn(db,date).map(p=>'<span class="period '+p.kind+'">'+h(p.name)+'</span>').join('');
 }
+// Feestjes (ronde 16): het aantal als knop om aan te passen, en een waarschuwing bij te weinig feestjesmensen.
+function partyMark(db,date){
+ const p=partyStaff(db,date),text=partyText(p.count||p.lounge?p:null);
+ return '<button type="button" class="partymark" data-act="parties" data-id="'+date+'">'+h(text||'+ feestjes')
+  +'</button>'+(p.short?'<span class="partywarn">Te weinig feestjesmensen: '+p.staff.length+' van '+p.need
+  +'</span>':'');
+}
 const shut=(db,date)=>dayInfo(db,date)?.status==='closed'?' closed':'';
 // Dagweergave voor een telefoon: per medewerker één regel met de diensten van die dag.
 function dayView(db,v,readonly,pending){
@@ -81,7 +88,7 @@ function dayView(db,v,readonly,pending){
  const publish=!readonly&&week.some(pending)?button('Week publiceren','pubWeek',monday(day),true):'';
  const edit=readonly?'':button('Dag instellen','dayEdit',day);
  return '<div class="dayview">'+nav+'<div class="dayhead"><h3 class="daytitle">'+h(dateLabel(day))+'</h3>'
-  +dayMark(db,day)+edit+'</div>'+rows+publish+'</div>';
+  +dayMark(db,day)+partyMark(db,day)+edit+'</div>'+rows+publish+'</div>';
 }
 // Weekraster voor een groot scherm.
 function weekView(db,v,readonly,pending){
@@ -90,7 +97,7 @@ function weekView(db,v,readonly,pending){
  const left=(v.single?button('Hele week','week',first):'')+plan(db,v,readonly);
  let html=toolbar(left,add(first,-7),add(first,7),'week');
  html+='<div class="weekscroll"><table class="weekgrid"><thead><tr><th>Medewerker</th>'
-  +days.map(d=>'<th class="'+current(d)+shut(db,d)+'">'+button(dateLabel(d),'day',d)+dayMark(db,d)+'</th>').join('')
+  +days.map(d=>'<th class="'+current(d)+shut(db,d)+'">'+button(dateLabel(d),'day',d)+dayMark(db,d)+partyMark(db,d)+'</th>').join('')
   +'</tr></thead><tbody>';
  html+=shown(db,days).map(p=>'<tr><th scope="row">'+h(displayName(db,p.id))+'</th>'
   +days.map(d=>'<td class="'+current(d)+shut(db,d)+'">'+cell(db,p,d,readonly)+'</td>').join('')+'</tr>').join('')
