@@ -24,7 +24,9 @@ test('Maandoverzicht staat in een tabel met per medewerker een rij en een klikba
  assert.match(html,/data-act="norm" data-id="elise">104u</);
 });
 
-test('Bij elke open dienst staat de juiste knop voor de bedrijfsleider',()=>{
+test('Bij elke open dienst staat de juiste knop voor de bedrijfsleider',t=>{
+ // Vaste datum: donderdag 19 november 2026.
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-19T12:00:00+01:00')});
  let db=apply(asEmployee(pilotRoster(),'sylvia'),'sylvia','hours',{id:'sylvia-2026-11-17',start:'08:30',end:'18:00',pause:30});
  db=apply(db,'eva','return',{id:'sylvia-2026-11-17',reason:'pauze klopt niet'});
  const html=page(db);
