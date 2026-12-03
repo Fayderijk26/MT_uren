@@ -259,13 +259,15 @@ function setPeriod({db,admin,actor,p}){
  check(admin,'Alleen de bedrijfsleider zet vakanties en drukke dagen.');
  db.periods??=[];
  if(p.remove){db.periods=db.periods.filter(x=>x.id!==p.remove);return}
+ const old=p.id?db.periods.find(x=>x.id===p.id):null;
+ check(!p.id||old,'Deze periode bestaat niet meer.');
  check(Object.hasOwn(PERIOD_KINDS,p.kind),'Kies vakantie, feestdag of studiedag.');
  const name=String(p.name||'').trim(),through=p.through||p.from;
  check(name&&name.length<=40,'Geef de periode een naam.');
  const date=/^\d{4}-\d{2}-\d{2}$/;
  check(date.test(p.from||'')&&date.test(through)&&through>=p.from,'Controleer de datums.');
- db.periods.push({id:crypto.randomUUID(),from:p.from,through,kind:p.kind,name,by:actor.id,
-  at:new Date().toISOString()});
+ const fields={from:p.from,through,kind:p.kind,name,by:actor.id,at:new Date().toISOString()};
+ if(old)Object.assign(old,fields);else db.periods.push({id:crypto.randomUUID(),...fields});
 }
 // Op Vandaag (ronde 18): oproepkrachten 4 weken voor de vakantie tot de deadline; vaste medewerkers een maand
 // ervoor tot de vakantie begint. free: dagen in de vakantie met goedgekeurd vrij.

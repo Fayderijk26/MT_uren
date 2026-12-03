@@ -35,6 +35,29 @@ test('Eva zet de kerstvakantie en een studiedag in het rooster; iedereen ziet ze
  assert.deepEqual(removed.periods.map(p=>p.name),['Kerstvakantie']);
 });
 
+test('Eva ziet eerst wat al gepland is; wijzigen kan (een dag extra), toevoegen gaat via een knop',t=>{
+ at(t);
+ let db=withKerst();
+ const id=db.periods[0].id;
+ let body=dialogs.periods(db,person(db,'eva')).body;
+ assert.ok(body.indexOf('Gepland')<body.indexOf('Nieuwe toevoegen'));
+ assert.match(body,/data-act="periodEdit" data-id="[^"]+">Wijzigen</);
+ assert.match(body,/data-act="reveal" data-id="newperiod">Nieuwe toevoegen</);
+ assert.match(body,/<div id="newperiod" hidden>/);
+ assert.match(dialogs.periodEdit(db,person(db,'eva'),id).body,/name="through" type="date" value="2027-01-03"/);
+ db=apply(db,'eva','setPeriod',{...kerst,id,through:'2027-01-04'});
+ assert.deepEqual(db.periods.map(p=>[p.id,p.through]),[[id,'2027-01-04']]);
+ assert.throws(()=>apply(db,'eva','setPeriod',{...kerst,id:'weg'}),/Deze periode bestaat niet meer\./);
+});
+
+test('Op een laptop staat onder elke datum in het weekrooster Dag instellen (dicht of andere tijden)',t=>{
+ at(t);
+ const db=pilotRoster(),html=weekPage(db,{day:'2026-12-21'},false,person(db,'eva'));
+ const grid=html.slice(html.indexOf('weekgrid'));
+ assert.match(grid,/data-act="dayEdit" data-id="2026-12-21">Dag instellen</);
+ assert.doesNotMatch(weekPage(db,{day:'2026-12-21'},true,person(db,'iris')),/dayEdit/,'alleen de bedrijfsleider');
+});
+
 test('Alleen de bedrijfsleider zet vakanties; naam, soort en datums moeten kloppen',t=>{
  at(t);
  const db=pilotRoster();

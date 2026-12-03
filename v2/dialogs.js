@@ -68,18 +68,25 @@ function partyWarnings(db,week){
    +(p.staff.length===1?' feestjesmedewerker':' feestjesmedewerkers')+' ingepland (minstens '+p.need+' nodig).')
    +'</p>').join('');
 }
-// Vakanties en drukke dagen (ronde 18): de lijst, weghalen en toevoegen. Alleen de bedrijfsleider.
+// Vakanties en drukke dagen (ronde 18): eerst wat al gepland is (wijzigen of weghalen), dan Nieuwe toevoegen.
+// Alleen de bedrijfsleider.
+const periodFields=(p={})=>select('Soort','kind',Object.entries(PERIOD_KINDS),p.kind)
+ +field('Naam','name','text',p.name||'','required maxlength="40" placeholder="Bijvoorbeeld Kerstvakantie"')
+ +field('Van','from','date',p.from||'','required')+field('Tot en met (bij meerdere dagen)','through','date',p.through||'')
+ +'<p class="hint">Vakantie: oproepkrachten zijn dan standaard de hele dag beschikbaar. Feestdag en studiedag'
+ +' zijn alleen een label. Is het park dicht? Gebruik dan Dag instellen onder de datum in het rooster.</p>';
 function periods(db,actor){
  const span=p=>dateLabel(p.from)+(p.through!==p.from?' – '+dateLabel(p.through):'');
- const row=p=>line(p.name+' · '+span(p),PERIOD_KINDS[p.kind],button('Weghalen','periodRemove',p.id));
+ const row=p=>line(p.name+' · '+span(p),PERIOD_KINDS[p.kind],button('Wijzigen','periodEdit',p.id)
+  +button('Weghalen','periodRemove',p.id));
  const list=(db.periods||[]).filter(p=>p.through>=today()).sort((a,b)=>a.from.localeCompare(b.from));
- const add=select('Soort','kind',Object.entries(PERIOD_KINDS))
-  +field('Naam','name','text','','required maxlength="40" placeholder="Bijvoorbeeld Kerstvakantie"')
-  +field('Van','from','date','','required')+field('Tot en met (bij meerdere dagen)','through','date')
-  +'<p class="hint">Vakantie: oproepkrachten zijn dan standaard de hele dag beschikbaar. Feestdag en studiedag'
-  +' zijn alleen een label. Is het park dicht? Gebruik dan Dag instellen.</p>';
- return {title:'Vakanties en drukke dagen',body:(list.map(row).join('')||'<p>Nog niets ingesteld.</p>')
-  +'<h3>Toevoegen</h3>'+form('setPeriod',add,'Toevoegen')};
+ return {title:'Vakanties en drukke dagen',body:'<h3>Gepland</h3>'+(list.map(row).join('')||'<p>Nog niets gepland.</p>')
+  +'<div class="vactions">'+button('Nieuwe toevoegen','reveal','newperiod',true)+'</div>'
+  +'<div id="newperiod" hidden><h3>Nieuwe toevoegen</h3>'+form('setPeriod',periodFields(),'Toevoegen')+'</div>'};
+}
+function periodEdit(db,actor,id){
+ const p=(db.periods||[]).find(x=>x.id===id);
+ return p&&{title:'Wijzigen · '+p.name,body:form('setPeriod',periodFields(p),'Opslaan',id)};
 }
 
 // Mijn dienst: wanneer, beschikbaarheid, ziek gemeld, en de knoppen Gewerkte uren en Ziek melden.
@@ -514,7 +521,7 @@ export const dialogs={
  weeklyEdit,weeklyView,
  calendarDay,ownShift,shiftDetails,standby,unplanned,sickAsk,sickUndoAsk,sickPick,fillPick,norm,closeMonth,reopenMonth,
  decision,
- person,planFromRules,approveAll,extraDecision,pubWeek,proposal,saldo:saldoDialog,dayEdit,periods,parties,
+ person,planFromRules,approveAll,extraDecision,pubWeek,proposal,saldo:saldoDialog,dayEdit,periods,periodEdit,parties,
  entry:(db,actor,id)=>hoursDialog(db,actor,id,'entry'),
  inspect:(db,actor,id)=>hoursDialog(db,actor,id,'inspect'),
  leave:(db,actor,id)=>availabilityDialog(db,actor,id,'leave'),
