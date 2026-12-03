@@ -61,7 +61,7 @@ Het gesprek met het bedrijf was op 24 november. De uitkomst staat in ronde 9 ("U
 - **Ziek bij oproepkrachten** (besloten 24 november): de bedrijfsleider kiest Doorbetalen of Wachtdag, net als bij vast. Gaat iemand ziek naar huis, dan vult die de gewerkte uren in (van … tot …) en wordt niet geregistreerd dat die ziek was.
 - **Feestjes (ronde 16):** hoeveel feestjes kan één feestjesmedewerker aan (dus vanaf hoeveel feestjes moet er een extra bij)? Moet die medewerker de hele dag werken, of tellen alleen de uren rond de feestjes? Waarschuwing of blokkade bij te weinig? Mogen medewerkers zelf het aantal feestjes zien? *Navragen.*
 - **Toiletlijst (ronde 17):** op welke tijden zijn de drie rondes? Moet die persoon op dat moment werken? Kiest de app helemaal zelf, of kan de dagleiding het aanpassen? Moet een ronde worden afgevinkt? Telt de dagleiding zelf mee? Wat is "vakantie" hier: de vakantieweken uit ronde 18? *Navragen.*
-- **Vakanties (ronde 18):** mag een 0-urenkracht in een vakantie maar een paar dagen Niet beschikbaar opgeven (eerder genoemd: 2 à 3)? Zo ja: per week of per hele vakantie? Of geen maximum, en ziet de bedrijfsleider het in het overzicht? Wordt Concept uit vaste beschikbaarheid in een vakantie voor 0-uren overgeslagen (iedereen is beschikbaar, dus de bedrijfsleider plant zelf)? *Navragen.*
+- **Vakanties (ronde 18):** het maximum van 3 hele dagen Niet beschikbaar: per week of per hele vakantie? Telt een deel van de dag niet kunnen mee (voorstel: nee)? *Navragen.*
 - **Notities "Extra":** wat betekent elk punt, en hoort het in deze app? *Navragen.*
 - **Niet besproken, blijft zoals het nu is:** cao, toeslagen, vinkje jonger dan 18, privacygegevens en bewaartermijn, welke meldingen, accounts (wordt besproken bij ronde 8), loonpercentage bij ziekte (beslist de loonadministratie).
 
@@ -396,7 +396,11 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
   - **Goedgekeurd vrij gaat altijd voor.** Die dagen staan als **Vrij**, niet als "Vakantie: beschikbaar". Ze tellen niet mee voor een maximum en hoeven niet opnieuw te worden opgegeven. In de melding staat erbij: "Je hebt al vrij op 24 t/m 26 dec."
   - **Vrij gevraagd, nog niet beslist:** de dag staat als "Vrij gevraagd · wacht op akkoord". Publiceren wacht op die beslissing (zoals ronde 15). Wordt het afgewezen, dan is die dag weer "Vakantie: beschikbaar".
   - Niet beschikbaar opgeven is geen vrij: het kost geen verlof en heeft geen akkoord nodig.
+  - **Maximaal 3 hele dagen Niet beschikbaar** (besluit eigenaar 3 december; per week of per hele vakantie: nog bevestigen). Een **deel van de dag** niet kunnen telt **niet** mee (voorstel, nog bevestigen): zo loont het om "ik kan wel van 9 tot 14" te zeggen.
+  - **Positief en stimulerend** (besluit eigenaar): tikt een 0-urenkracht een vakantiedag aan, dan staat er eerst: "Het is vakantie: we kunnen alle handjes goed gebruiken! Kun je misschien een deel van de dag?" De grote knop is **Ik kan een deel van de dag** (vanaf … tot …); de kleinere knop **Ik kan de hele dag niet**. Eronder: "Je kunt nog 2 hele dagen niet beschikbaar opgeven."
+  - Na 3 dagen: "Je hebt al 3 dagen niet beschikbaar opgegeven. In de vakantie kunnen we alle handjes gebruiken. Kun je wel een deel van de dag? Lukt het echt niet, vraag dan vrij aan." Met de knoppen **Ik kan een deel van de dag** en **Vrij vragen**.
 - **Overzicht voor de bedrijfsleider** bij het plannen van een vakantie: per dag wie beschikbaar is, wie vrij heeft, wie niet kan, en wie nog niets heeft opgegeven (bijvoorbeeld "Kerstvakantie: 8 van 10 oproepkrachten beschikbaar, 2 nog niets opgegeven").
+- **Concept uit vaste beschikbaarheid** slaat 0-urenkrachten in een vakantie over: zij zijn allemaal beschikbaar, dus de bedrijfsleider plant ze zelf in met het overzicht (besluit eigenaar 3 december; kan nog veranderen als de feedback daarom vraagt).
 - Nieuw (voorstel): een lijst `periods` met `{from, through, kind: 'vakantie'|'feestdag'|'studiedag', name}`. Niet beschikbaar opgeven gaat met de bestaande extra beschikbaarheid (`off`).
 - *Open vragen:* zie hoofdstuk 5, "Vakanties".
 
