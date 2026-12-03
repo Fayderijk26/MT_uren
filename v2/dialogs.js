@@ -74,15 +74,23 @@ const periodFields=(p={})=>select('Soort','kind',Object.entries(PERIOD_KINDS),p.
  +field('Naam','name','text',p.name||'','required maxlength="40" placeholder="Bijvoorbeeld Kerstvakantie"')
  +field('Van','from','date',p.from||'','required')+field('Tot en met (bij meerdere dagen)','through','date',p.through||'')
  +'<p class="hint">Vakantie: oproepkrachten zijn dan standaard de hele dag beschikbaar. Feestdag en studiedag'
- +' zijn alleen een label. Is het park dicht? Gebruik dan Dag instellen onder de datum in het rooster.</p>';
+ +' zijn alleen een label. Is het park dicht? Kies dan Dag dicht of andere tijden.</p>';
+// Ook de dagen die dicht zijn of andere openingstijden hebben (ronde 12) staan in de lijst.
 function periods(db,actor){
  const span=p=>dateLabel(p.from)+(p.through!==p.from?' – '+dateLabel(p.through):'');
- const row=p=>line(p.name+' · '+span(p),PERIOD_KINDS[p.kind],button('Wijzigen','periodEdit',p.id)
-  +button('Weghalen','periodRemove',p.id));
- const list=(db.periods||[]).filter(p=>p.through>=today()).sort((a,b)=>a.from.localeCompare(b.from));
- return {title:'Vakanties en drukke dagen',body:'<h3>Gepland</h3>'+(list.map(row).join('')||'<p>Nog niets gepland.</p>')
-  +'<div class="vactions">'+button('Nieuwe toevoegen','reveal','newperiod',true)+'</div>'
-  +'<div id="newperiod" hidden><h3>Nieuwe toevoegen</h3>'+form('setPeriod',periodFields(),'Toevoegen')+'</div>'};
+ const rows=(db.periods||[]).filter(p=>p.through>=today()).map(p=>({from:p.from,html:line(p.name+' · '+span(p),
+  PERIOD_KINDS[p.kind],button('Wijzigen','periodEdit',p.id)+button('Weghalen','periodRemove',p.id))}));
+ for(const d of (db.days||[]).filter(d=>d.date>=today()))rows.push({from:d.date,html:line((d.status==='closed'?'Dicht'
+  :'Open '+d.open+'–'+d.close)+' · '+dateLabel(d.date),d.status==='closed'?'Park dicht':'Andere openingstijden',
+  button('Wijzigen','dayEdit',d.date)+button('Weghalen','dayReset',d.date))});
+ rows.sort((a,b)=>a.from.localeCompare(b.from));
+ const pick=form('dayPick',field('Welke dag?','date','date','','required min="'+today()+'"'),'Verder');
+ return {title:'Vakanties en drukke dagen',body:'<h3>Gepland</h3>'+(rows.length?'<div class="compact">'
+  +rows.map(r=>r.html).join('')+'</div>':'<p>Nog niets gepland.</p>')
+  +'<div class="vactions">'+button('Nieuwe toevoegen','reveal','newperiod',true)
+  +button('Dag dicht of andere tijden','reveal','newday')+'</div>'
+  +'<div id="newperiod" hidden><h3>Nieuwe toevoegen</h3>'+form('setPeriod',periodFields(),'Toevoegen')+'</div>'
+  +'<div id="newday" hidden><h3>Dag dicht of andere tijden</h3>'+pick+'</div>'};
 }
 function periodEdit(db,actor,id){
  const p=(db.periods||[]).find(x=>x.id===id);

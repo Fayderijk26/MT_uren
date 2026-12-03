@@ -132,6 +132,7 @@ function show(action,id){
  if(action==='holidayOff'){save('extra',{date:id,off:true});return}
  if(action==='holidayAll'){save('extra',{date:id});return}
  if(action==='periodRemove'){save('setPeriod',{remove:id});return}
+ if(action==='dayReset'){save('setDay',{date:id,status:'normal'});return}
  if(action==='sickPaid'||action==='sickUnpaid'){save('sickDecide',{id,paid:action==='sickPaid'});return}
  if(action==='reactivate'){save('setActive',{id,active:true});return}
  if(action==='export'){exportMonthFile(view.month,id);return}
@@ -332,6 +333,8 @@ modal.addEventListener('submit',e=>{
  if(op==='closeMonth'||op==='reopenMonth'){p.month=p.id;p.confirm=Boolean(p.confirm)}
  if(['yes','no','counter'].includes(op)){p.answer=op;op='offer'}
  if(op==='leave'&&!askInstead(p))return;
+ // Dag kiezen bij Vakanties en drukke dagen: daarna het venster Dag instellen van die dag.
+ if(op==='dayPick'){show('dayEdit',p.date);return}
  save(op,p);
 });
 window.addEventListener('storage',render);render();
