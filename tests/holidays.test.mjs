@@ -185,3 +185,11 @@ test('Concept uit vaste beschikbaarheid slaat Isis in de vakantie over; Eva ziet
  assert.match(html,/ma 21 dec<\/b><small>Beschikbaar: Isis N/);
  assert.doesNotMatch(weekPage(db,{day:'2026-12-21'},true,person(db,'iris')),/oproepkrachten/,'alleen de bedrijfsleider');
 });
+
+test('Vakantiedag na de deadline: Beschikbaarheid opgeven is de groene knop, Vrij vragen de kleinere',t=>{
+ at(t,'2026-12-03');
+ const db=withKerst(),body=dialogs.calendarDay(db,person(db,'isis'),'2026-12-25').body;
+ assert.match(body,/<div class="vactions dayactions"><button type="button" class="primary" data-act="extra" data-id="2026-12-25">Beschikbaarheid opgeven<\/button><button type="button" class="secondary" data-act="leave"/);
+ const normal=dialogs.calendarDay(db,person(db,'isis'),'2026-12-10').body;
+ assert.match(normal,/class="secondary" data-act="leave" data-id="2026-12-10">Vrij vragen<\/button><button type="button" class="secondary" data-act="extra"/);
+});

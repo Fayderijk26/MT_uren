@@ -29,8 +29,12 @@ function calendarDay(db,actor,day){
  let body=dayContent(db,actor.id,day).map(item).join('');
  const holiday=holidayChoice(db,actor,day);
  if(holiday)body+=holiday;
- else if(day>=today())body+=(tracksHours(db,actor.id)?button('Vrij vragen','leave',day):'')
-  +button('Beschikbaarheid opgeven','extra',day);
+ else if(day>=today()){
+  // In een vakantie (na de deadline) eerst beschikbaarheid; vrij vragen is dan de kleinere knop.
+  const free=tracksHours(db,actor.id)?button('Vrij vragen','leave',day):'';
+  body+='<div class="vactions dayactions">'+(holidayFor(db,actor.id,day)
+   ?button('Beschikbaarheid opgeven','extra',day,true)+free:free+button('Beschikbaarheid opgeven','extra',day))+'</div>';
+ }
  return {title:dateLabel(day),body};
 }
 // Oproepkracht op een vakantiedag (ronde 18), tot de deadline: eerst de vraag of een deel van de dag kan.
@@ -85,7 +89,7 @@ function periods(db,actor){
   button('Wijzigen','dayEdit',d.date)+button('Weghalen','dayReset',d.date))});
  rows.sort((a,b)=>a.from.localeCompare(b.from));
  const pick=form('dayPick',field('Welke dag?','date','date','','required min="'+today()+'"'),'Verder');
- return {title:'Vakanties en drukke dagen',body:'<h3>Gepland</h3>'+(rows.length?'<div class="compact">'
+ return {title:'Vakanties en drukke dagen',body:'<h3>Gepland</h3>'+(rows.length?'<div class="compact periodlist">'
   +rows.map(r=>r.html).join('')+'</div>':'<p>Nog niets gepland.</p>')
   +'<div class="vactions">'+button('Nieuwe toevoegen','reveal','newperiod',true)
   +button('Dag dicht of andere tijden','reveal','newday')+'</div>'

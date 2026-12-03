@@ -125,3 +125,9 @@ textarea{border-radius:8px;border:1px solid #cbd5c8;padding:10px 12px;font:inher
 .partywarn{display:block;margin-top:4px;color:#8f2a1f;font-size:12px;font-weight:700}
 .calendar-day .cal-party{background:#fdf0e3;color:#7a4d10;font-weight:600}
 .partyline{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#fdf0e3;color:#5c3a0c}
+/* Vensters iets breder op de telefoon; knoppen in een venster met ruimte ertussen */
+dialog{width:min(560px,calc(100% - 16px))}
+@media(max-width:600px){dialog{padding:16px}}
+.dayactions{margin-top:12px}
+.periodlist .vactions{flex-wrap:nowrap;flex-shrink:0}
+.periodlist .vactions button{padding-left:10px;padding-right:10px}
