@@ -59,7 +59,6 @@ Het gesprek met het bedrijf was op 24 november. De uitkomst staat in ronde 9 ("U
 - **Export:** wat het percentage bij een vast contract betekent (85% is waarschijnlijk 32 uur; hoeveel uur is dan 100%?). Of de export automatisch naar de loonadministratie gaat: voorlopig niet, alleen naar de bedrijfsleiders. *Navragen.*
 - **Herinnering extra beschikbaarheid** (eens per maand, voor medewerkers zonder vast contract): wel of niet? *Navragen.*
 - **Ziek bij oproepkrachten** (besloten 24 november): de bedrijfsleider kiest Doorbetalen of Wachtdag, net als bij vast. Gaat iemand ziek naar huis, dan vult die de gewerkte uren in (van … tot …) en wordt niet geregistreerd dat die ziek was.
-- **Toiletlijst (ronde 17):** op welke tijden zijn de drie rondes? Moet die persoon op dat moment werken? Kiest de app helemaal zelf, of kan de dagleiding het aanpassen? Moet een ronde worden afgevinkt? Telt de dagleiding zelf mee? Wat is "vakantie" hier: de vakantieweken uit ronde 18? *Navragen.*
 - **Notities "Extra":** wat betekent elk punt, en hoort het in deze app? *Navragen.*
 - **Niet besproken, blijft zoals het nu is:** cao, toeslagen, vinkje jonger dan 18, privacygegevens en bewaartermijn, welke meldingen, accounts (wordt besproken bij ronde 8), loonpercentage bij ziekte (beslist de loonadministratie).
 
@@ -382,10 +381,12 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - Later misschien een koppeling met het reserveringssysteem (alleen als dat systeem dat toelaat).
 - Nieuw: bij een persoon `parties` (ja/nee); een lijst `parties` met `{date, count, lounge, by, at}`.
 
-**Ronde 17: dagleiding en toiletlijst** (nog niet gebouwd)
-- Bij de dagleiding op Vandaag: "Vandaag werken: A, B, C, D en E."
-- In het **weekend en in vakanties** een **toiletlijst**: de wc's worden 3 keer per dag schoongemaakt. Voor elke ronde kiest de app iemand die die dag werkt, **niet iemand die in de keuken staat**, en de app wisselt af zodat niet steeds dezelfde mensen het doen.
-- *Open vragen:* zie hoofdstuk 5, "Toiletlijst".
+**Ronde 17: dagleiding en toiletlijst** (gebouwd 3 december; `toiletList` in `model.js`; niets opgeslagen)
+- "Vandaag werken: A, B, C": dat staat al op Vandaag bij de dagleiding en de bedrijfsleider (kaart **Wie werkt er vandaag?**, met de tijden en vloer/keuken).
+- **Toiletlijst** (besluiten eigenaar 3 december): alleen op Vandaag bij de **dagleiding** (en de bedrijfsleider), in het **weekend** en in **vakanties** (ronde 18). Drie rondes: **11:00, 13:00 en 15:00**. Afvinken hoeft niet.
+- Per ronde kiest de app iemand die **op dat tijdstip ingepland staat**. **Iedereen mag**, ook de dagleiding, **behalve wie die dag een keukendienst heeft**. Ziek gemeld en stand-by tellen niet.
+- Liefst drie verschillende mensen. Zijn er te weinig, dan mag iemand twee keer. Staat er niemand op de vloer, dan staat er "Niemand op de vloer op dat moment".
+- **Eerlijk verdelen:** wie de afgelopen 30 dagen het minst op de lijst stond, is eerst aan de beurt; bij gelijk wie het langst geleden was, daarna op naam. De lijst wordt elke keer uitgerekend uit het rooster (ook die van eerdere dagen), dus er wordt niets bewaard. Verandert het rooster van een eerdere dag achteraf, dan kan de verdeling daarna iets verschuiven.
 
 **Ronde 18: vakanties en drukke dagen** (gebouwd 3 december; `setPeriod`, `holidayFor`, `holidayNotices`, `holidayOverview` in `model.js`, lijst `periods`)
 - **Drukke dagen in het rooster.** De bedrijfsleider zet met de hand een periode of losse dag in het rooster (knop **Vakanties en drukke dagen** in het teamrooster; daar ook weghalen), met een soort en een naam: **Vakantie** (bijvoorbeeld "Kerstvakantie", 21 dec – 3 jan), **Feestdag** (open, bijvoorbeeld Tweede Kerstdag) of **Studiedag**. Iedereen ziet die dagen met een eigen kleur en de naam, in het teamrooster en in Mijn rooster. Een feestdag waarop Monkey Town dicht is, gaat zoals nu met **Dicht** (ronde 12).

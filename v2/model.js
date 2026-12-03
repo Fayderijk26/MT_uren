@@ -326,6 +326,35 @@ export function partyStaff(db,date,drafts=true){
  const count=e?.count||0,need=Math.ceil(count/PARTY_MAX)+(e?.lounge?1:0),staff=users.filter(u=>!lead(u));
  return {count,lounge:!!e?.lounge,need,staff,backup:users.filter(lead),short:staff.length<need};
 }
+// Toiletlijst (ronde 17): in het weekend en in vakanties drie rondes. Per ronde iemand die op dat moment werkt,
+// niet iemand met een keukendienst die dag. Liefst drie verschillende mensen. Wie de afgelopen 30 dagen het minst
+// op de lijst stond, is eerst aan de beurt (dan wie het langst geleden was, dan op naam). Wordt uitgerekend,
+// niet opgeslagen: de lijsten van eerdere dagen worden opnieuw berekend vanaf de eerste dienst.
+export const TOILET_TIMES=['11:00','13:00','15:00'];
+export const toiletDay=(db,date)=>weekday(date)>=6||!!holidayOn(db,date);
+function toiletPick(db,date,shifts,history){
+ const kitchen=new Set(shifts.filter(s=>s.area==='Keuken').map(s=>s.user)),since=add(date,-30),picked=new Map();
+ const score=u=>(history.get(u)||[]).filter(d=>d>=since).length+(picked.get(u)||0);
+ const last=u=>(history.get(u)||[]).at(-1)||'';
+ return TOILET_TIMES.map(time=>{
+  const there=[...new Set(shifts.filter(s=>s.start<=time&&s.end>time&&!kitchen.has(s.user)).map(s=>s.user))];
+  const fresh=there.filter(u=>!picked.has(u)),pool=fresh.length?fresh:there;
+  const byName=(a,b)=>displayName(db,a).localeCompare(displayName(db,b));
+  pool.sort((a,b)=>score(a)-score(b)||last(a).localeCompare(last(b))||byName(a,b));
+  const user=pool[0]||null;
+  if(user)picked.set(user,(picked.get(user)||0)+1);
+  return {time,user};
+ });
+}
+export function toiletList(db,date){
+ if(!toiletDay(db,date))return null;
+ const byDate=new Map();
+ for(const s of db.shifts)if(!s.deadline&&!s.sick&&s.date<=date)byDate.set(s.date,[...(byDate.get(s.date)||[]),s]);
+ const history=new Map(),days=[...byDate.keys()].filter(d=>d<date&&toiletDay(db,d)).sort();
+ for(const d of days)for(const r of toiletPick(db,d,byDate.get(d),history))
+  if(r.user)history.set(r.user,[...(history.get(r.user)||[]),d]);
+ return toiletPick(db,date,byDate.get(date)||[],history);
+}
 // Norm tot nu toe: in de lopende maand de maandnorm naar rato van de kalenderdagen tot en met vandaag.
 // Een voorbije maand: de hele norm; een maand die nog moet komen: 0.
 export function normSoFar(db,user,month,day=today()){

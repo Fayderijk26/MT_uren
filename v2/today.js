@@ -1,5 +1,5 @@
 import {today,leads,ownTodo,toReview,offersFor,teamMissing,busy,ended,extraToDecide,sickList,sickToDecide,
- tracksHours,mustRead,monday,holidayNotices,add,partiesOn,partyStaff} from './model.js';
+ tracksHours,mustRead,monday,holidayNotices,add,partiesOn,partyStaff,toiletList} from './model.js';
 import {card,line,name,clock,dateLabel,button,sortDate,requestName,requestChip,requestLength,chip,h,sickButton,
  leaveNames,sickStatus,sickDecision,partyText} from './view.js';
 import {askText,reasonText,offerTitle} from './offers.js';
@@ -142,6 +142,11 @@ function restCards(db,actor,mine,day){
  const who=s=>line(name(db,s.user),clock(s)+' · '+s.area+(s.sick?' · Ziek gemeld':''));
  let html=onDuty?card('Wie werkt er vandaag?',partyLine(db,day)+team.map(who).join('')
   ||'Er staan vandaag geen diensten gepland.'):'';
+ // Toiletlijst (ronde 17): alleen voor de dagleiding en de bedrijfsleider, in het weekend en in vakanties.
+ const toilet=onDuty?toiletList(db,day):null;
+ const round=r=>'<article class="vrow"><div><b>'+r.time+'</b><small>'+h(r.user?name(db,r.user)
+  :'Niemand op de vloer op dat moment')+'</small></div></article>';
+ if(toilet)html+=card('Toiletrondes',toilet.map(round).join(''));
  const next=mine.find(s=>s.date>day);
  if(mine.some(s=>s.date===day)&&next)html+=card('Eerstvolgende dienst',nextLine(db,actor,next));
  const notes=db.updates.filter(n=>n.user===actor.id);
