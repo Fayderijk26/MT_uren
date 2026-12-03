@@ -401,7 +401,7 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - **Overzicht voor de bedrijfsleider** bij het plannen van een vakantie: per dag wie beschikbaar is, wie vrij heeft, wie niet kan, en wie nog niets heeft opgegeven (bijvoorbeeld "Kerstvakantie: 8 van 10 oproepkrachten beschikbaar, 2 nog niets opgegeven").
 - **Concept uit vaste beschikbaarheid** slaat 0-urenkrachten in een vakantie over: zij zijn allemaal beschikbaar, dus de bedrijfsleider plant ze zelf in met het overzicht (besluit eigenaar 3 december; kan nog veranderen als de feedback daarom vraagt).
 - Nieuw (voorstel): een lijst `periods` met `{from, through, kind: 'vakantie'|'feestdag'|'studiedag', name}`. Niet beschikbaar opgeven gaat met de bestaande extra beschikbaarheid (`off`).
-- *Open vragen:* zie hoofdstuk 5, "Vakanties".
+- Geen open vragen meer (besluiten eigenaar 3 december).
 
 **Notities "Extra"** (24 november, nog uit te werken met de eigenaar): 2 feestjes per kwartier binnen; etenstijden automatisch maken; planning medewerkers maken; welk pakket en pakketten voor volwassenen; lasergametijden; apen verwen(?). *Wat hiermee bedoeld wordt: navragen (hoofdstuk 5).*
 
