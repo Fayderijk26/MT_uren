@@ -13,7 +13,9 @@ const reviewCard=html=>html.split('<h2>Uren goedkeuren')[1].split('</section>')[
 // Sylvia en Iris zijn leidinggevenden: hun eigen uren zijn meteen goedgekeurd. Voor tests over beoordelen
 // maken we ze medewerker.
 const asEmployee=(db,...ids)=>{for(const id of ids)db.people.find(p=>p.id===id).role='employee';return db};
-test('Sylvia vult haar uren van dinsdag in: Eva ziet ze op Vandaag bij Uren goedkeuren',()=>{
+test('Sylvia vult haar uren van dinsdag in: Eva ziet ze op Vandaag bij Uren goedkeuren',t=>{
+ // Vaste datum: donderdag 19 november 2026.
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-19T12:00:00+01:00')});
  const db=apply(asEmployee(pilotRoster(),'sylvia'),'sylvia','hours',{id:'sylvia-2026-11-17',start:'08:30',end:'18:00',pause:30});
  const eva=db.people.find(p=>p.id==='eva');
  const card=reviewCard(todayPage(db,eva));

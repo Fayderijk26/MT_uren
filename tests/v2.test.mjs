@@ -99,7 +99,9 @@ test('Proefrooster bevat twee volledige weken en wisselt de weekenddagen blijven
 test('Kwartieren gelden ook voor werkelijk gewerkte uren',()=>{
  assert.throws(()=>apply(seed(),'mila','hours',{id:'s1',start:'09:10',end:'17:30',pause:15}),/kwartier/);
 });
-test('Hele dag en expliciet behoud bestaande diensten',()=>{
+test('Hele dag en expliciet behoud bestaande diensten',t=>{
+ // Vaste datum: donderdag 19 november 2026.
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-19T12:00:00+01:00')});
  // Een dag (vanaf vandaag) waarop Elise nog niet is ingepland.
  const free=[0,1,2,3,4,5,6,7].map(n=>add(today(),n)).find(d=>!pilotRoster().shifts.some(s=>s.user==='elise'&&s.date===d));
  let db=apply(pilotRoster(),'elise','extra',{date:free});
@@ -117,7 +119,9 @@ test('Hele dag en expliciet behoud bestaande diensten',()=>{
 import {migratePilot} from '../v2/pilot.js';
 
 
-test('Beschikbaar vanaf 10:00: basisdienst staat vast, eerder beginnen vraagt toestemming',()=>{
+test('Beschikbaar vanaf 10:00: basisdienst staat vast, eerder beginnen vraagt toestemming',t=>{
+ // Vaste datum: donderdag 19 november 2026.
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-19T12:00:00+01:00')});
  let db=pilotRoster();const date='2026-12-04';
  db=apply(db,'eva','draft',{user:'sylvia',date,start:'08:30',end:'18:00'});
  db=apply(db,'eva','publish',{weekly:'Fijne week.',date,through:date,confirm:true});
@@ -131,7 +135,9 @@ test('Beschikbaar vanaf 10:00: basisdienst staat vast, eerder beginnen vraagt to
  assert.equal(yes.shifts.filter(x=>x.user==='sylvia'&&x.date===date).length,1);
  assert.throws(()=>apply(db,'iris','offer',{id:o.id,answer:'yes'}));
 });
-test('Buiten beschikbaarheid zonder overlap, onbekend en vrij geeft geen basisdienst',()=>{
+test('Buiten beschikbaarheid zonder overlap, onbekend en vrij geeft geen basisdienst',t=>{
+ // Vaste datum: donderdag 19 november 2026.
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-19T12:00:00+01:00')});
  for(const scenario of ['outside','unknown','free']){
   let db=pilotRoster();const date='2026-12-04';
   if(scenario==='unknown')db.rules=db.rules.filter(r=>r.user!=='sylvia');
@@ -142,7 +148,9 @@ test('Buiten beschikbaarheid zonder overlap, onbekend en vrij geeft geen basisdi
   assert.equal(db.offers.length,1);
  }
 });
-test('Dagleiding kan niet plannen of publiceren',()=>{
+test('Dagleiding kan niet plannen of publiceren',t=>{
+ // Vaste datum: donderdag 19 november 2026.
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-19T12:00:00+01:00')});
  let db=pilotRoster(),date='2026-12-04';
  db=apply(db,'eva','draft',{user:'sylvia',date,start:'10:00',end:'18:00'});
 
@@ -173,7 +181,9 @@ const missingOf=(db,actor,user)=>{
  return missing(db,person,'2026-11-18').filter(m=>m.shift.user===user);
 };
 
-test('Elise vergeet haar uren van dinsdag: Eva en Sylvia zien het, na invullen verdwijnt het',()=>{
+test('Elise vergeet haar uren van dinsdag: Eva en Sylvia zien het, na invullen verdwijnt het',t=>{
+ // Vaste datum: donderdag 19 november 2026.
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-19T12:00:00+01:00')});
  let db=forgottenTuesday();
  for(const actor of ['elise','eva','sylvia']){
   const rows=missingOf(db,actor,'elise');
@@ -191,7 +201,9 @@ test('Leiding en bedrijfsleider zien ook hun eigen ontbrekende uren',()=>{
  assert.equal(missingOf(db,'elise','sylvia').length,0);
 });
 
-test('Alleen de bedrijfsleider en de dagleiding van die dag mogen herinneren',()=>{
+test('Alleen de bedrijfsleider en de dagleiding van die dag mogen herinneren',t=>{
+ // Vaste datum: donderdag 19 november 2026.
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-19T12:00:00+01:00')});
  const db=forgottenTuesday(),shift=db.shifts.find(s=>s.id==='elise-dinsdag');
  const person=id=>db.people.find(p=>p.id===id);
  assert.ok(mayRemind(db,person('eva'),shift));
@@ -222,7 +234,9 @@ test('Iris en Sylvia hebben allebei dienst: zij keuren elkaars en hun eigen uren
  assert.throws(()=>apply(base,'elise','approve',{id:'elise-2026-11-16'}));
 });
 
-test('Eva heropent goedgekeurde uren van Elise: Elise past aan, leiding ziet wie eerder goedkeurde',()=>{
+test('Eva heropent goedgekeurde uren van Elise: Elise past aan, leiding ziet wie eerder goedkeurde',t=>{
+ // Vaste datum: donderdag 19 november 2026.
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-19T12:00:00+01:00')});
  let db=apply(twoLeadsMonday(),'iris','approve',{id:'elise-2026-11-16'});
  const id='elise-2026-11-16';
  assert.throws(()=>apply(db,'iris','reopen',{id,reason:'pauze klopte niet'}),/bedrijfsleider/);
@@ -296,7 +310,9 @@ test('Eva overschrijft de norm van Elise voor november met reden; Iris mag dat n
  assert.equal(normMinutes(db,'elise','2026-11'),80*60);
 });
 
-test('Maandoverzicht november: goedgekeurd, nog open, norm en verschil per persoon',()=>{
+test('Maandoverzicht november: goedgekeurd, nog open, norm en verschil per persoon',t=>{
+ // Vaste datum: donderdag 19 november 2026.
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-19T12:00:00+01:00')});
  let db=asEmployee(pilotRoster(),'sylvia');
  db=apply(db,'iris','approve',{id:'elise-2026-11-16'});
  const rows=monthSummary(db,'2026-11','2026-11-19');
@@ -395,7 +411,9 @@ test('Dienst van vandaag: tot de eindtijd bezig, daarna ontbreken de uren, ook v
  assert.ok(teamMissing(db,eva).some(m=>m.shift.id==='iris-2026-11-19'),'Iris werkte tot 18:00');
 });
 
-test('Isis vraagt vrij en Eva wijst af: Isis ziet het besluit tot ze op Gezien tikt',()=>{
+test('Isis vraagt vrij en Eva wijst af: Isis ziet het besluit tot ze op Gezien tikt',t=>{
+ // Vaste datum: donderdag 19 november 2026.
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-19T12:00:00+01:00')});
  let db=apply(pilotRoster(),'isis','leave',{date:'2026-12-24',reason:'Kerst'});
  const id=db.requests.at(-1).id,request=db=>db.requests.find(r=>r.id===id);
  assert.throws(()=>apply(db,'isis','seen',{id}),/nog geen besluit/);
