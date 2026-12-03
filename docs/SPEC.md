@@ -61,7 +61,7 @@ Het gesprek met het bedrijf was op 24 november. De uitkomst staat in ronde 9 ("U
 - **Ziek bij oproepkrachten** (besloten 24 november): de bedrijfsleider kiest Doorbetalen of Wachtdag, net als bij vast. Gaat iemand ziek naar huis, dan vult die de gewerkte uren in (van … tot …) en wordt niet geregistreerd dat die ziek was.
 - **Feestjes (ronde 16):** hoeveel feestjes kan één feestjesmedewerker aan (dus vanaf hoeveel feestjes moet er een extra bij)? Moet die medewerker de hele dag werken, of tellen alleen de uren rond de feestjes? Waarschuwing of blokkade bij te weinig? Mogen medewerkers zelf het aantal feestjes zien? *Navragen.*
 - **Toiletlijst (ronde 17):** op welke tijden zijn de drie rondes? Moet die persoon op dat moment werken? Kiest de app helemaal zelf, of kan de dagleiding het aanpassen? Moet een ronde worden afgevinkt? Telt de dagleiding zelf mee? Wat is "vakantie" hier: de vakantieweken uit ronde 18? *Navragen.*
-- **Vakantieweken (ronde 18):** maximaal 2 of 3 dagen niet kunnen, per week of per hele vakantie? Geldt dit ook voor vaste medewerkers op hun niet-vaste dagen? Welke tijden telt "beschikbaar" als niets is opgegeven (de hele dag)? *Navragen.*
+- **Vakanties (ronde 18):** mag een 0-urenkracht in een vakantie maar een paar dagen Niet beschikbaar opgeven (eerder genoemd: 2 à 3)? Zo ja: per week of per hele vakantie? Of geen maximum, en ziet de bedrijfsleider het in het overzicht? Wordt Concept uit vaste beschikbaarheid in een vakantie voor 0-uren overgeslagen (iedereen is beschikbaar, dus de bedrijfsleider plant zelf)? *Navragen.*
 - **Notities "Extra":** wat betekent elk punt, en hoort het in deze app? *Navragen.*
 - **Niet besproken, blijft zoals het nu is:** cao, toeslagen, vinkje jonger dan 18, privacygegevens en bewaartermijn, welke meldingen, accounts (wordt besproken bij ronde 8), loonpercentage bij ziekte (beslist de loonadministratie).
 
@@ -370,7 +370,7 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 
 **Volgorde na ronde 15** (besluit eigenaar 24 november): eerst rondes 16 t/m 18, daarna ronde 8 (echte database). Alles hieronder is **nog niet gebouwd** en heeft open vragen; eerst beantwoorden, dan bouwen.
 
-**Stand 29 november: V2 staat even stil.** De eigenaar ontwerpt eerst een V3 met een veel eenvoudigere beschikbaarheid (zie `docs/V3-PLAN.md`; nog niet besloten, nog niet gebouwd). **Gaan we later toch verder met V2, dan moet er sowieso nog een vakantie-functie in:** vakantieweken (ronde 18) én vakantie aanvragen voor een periode (van … tot …).
+**Besluit eigenaar 3 december:** geen V3. We maken V2 af. De beschikbaarheid blijft zoals hij is; alleen de vakanties en drukke dagen komen erbij (ronde 18, hieronder).
 
 **Ronde 16: feestjes in het rooster** (nog niet gebouwd)
 - Per dag het **aantal feestjes**. De bedrijfsleider en leidinggevenden vullen het in en passen het aan. Het staat klein onder de datum in het teamrooster (alleen voor leiding en bedrijfsleider).
@@ -386,11 +386,19 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - In het **weekend en in vakanties** een **toiletlijst**: de wc's worden 3 keer per dag schoongemaakt. Voor elke ronde kiest de app iemand die die dag werkt, **niet iemand die in de keuken staat**, en de app wisselt af zodat niet steeds dezelfde mensen het doen.
 - *Open vragen:* zie hoofdstuk 5, "Toiletlijst".
 
-**Ronde 18: vakantieweken** (nog niet gebouwd; moet er sowieso in als we met V2 doorgaan)
-- De bedrijfsleider zet **vakantieweken** in de app (bijvoorbeeld de kerstvakantie).
-- In een vakantieweek geldt voor oproepkrachten: **niets opgegeven betekent beschikbaar**. Ze geven aan welke dagen ze echt niet kunnen, **maximaal 2 à 3 dagen**. Meer vrij kan alleen met een vrij-aanvraag, **21 dagen van tevoren**.
-- **Herinnering een maand van tevoren**: "Week … en … zijn vakantie. We kunnen alle handjes gebruiken. Geef aan wanneer je niet kunt werken." In de app op Vandaag; als mail of pushmelding pas na ronde 8 en 11.
-- *Open vragen:* zie hoofdstuk 5, "Vakantieweken".
+**Ronde 18: vakanties en drukke dagen** (nog niet gebouwd; besluiten eigenaar 3 december)
+- **Drukke dagen in het rooster.** De bedrijfsleider zet met de hand een periode of losse dag in het rooster, met een soort en een naam: **Vakantie** (bijvoorbeeld "Kerstvakantie", 21 dec – 3 jan), **Feestdag** (open, bijvoorbeeld Tweede Kerstdag) of **Studiedag**. Iedereen ziet die dagen met een eigen kleur en de naam, in het teamrooster en in Mijn rooster. Een feestdag waarop Monkey Town dicht is, gaat zoals nu met **Dicht** (ronde 12).
+- **Studiedag:** alleen een label. De beschikbaarheid verandert niet.
+- **Vakantie, medewerkers met vaste dagen (contract):** hun vaste dagen blijven gewoon staan. Een maand van tevoren op Vandaag: "21 dec – 3 jan is het kerstvakantie. Kun je extra werken? Geef je extra beschikbaarheid op." (met de bestaande extra beschikbaarheid; niet verplicht).
+- **Vakantie, 0-uren:** in de vakantie geldt de vaste beschikbaarheid niet. **Niets opgegeven = de hele dag beschikbaar.** In Mijn rooster staat "Vakantie: beschikbaar"; ze tikken de dagen aan die ze **niet** kunnen.
+  - **4 weken van tevoren** op Vandaag: "21 dec – 3 jan is het kerstvakantie. Geef vóór 30 nov door wanneer je niet kunt. Geef je niets door, dan ben je de hele dag beschikbaar. Je vaste beschikbaarheid geldt in deze weken niet." Als mail of pushmelding pas na ronde 8 en 11.
+  - **Deadline 3 weken van tevoren** (net als vrij vragen). Daarna kan een dag niet meer op Niet beschikbaar; dan alleen nog met een vrij-aanvraag.
+  - **Goedgekeurd vrij gaat altijd voor.** Die dagen staan als **Vrij**, niet als "Vakantie: beschikbaar". Ze tellen niet mee voor een maximum en hoeven niet opnieuw te worden opgegeven. In de melding staat erbij: "Je hebt al vrij op 24 t/m 26 dec."
+  - **Vrij gevraagd, nog niet beslist:** de dag staat als "Vrij gevraagd · wacht op akkoord". Publiceren wacht op die beslissing (zoals ronde 15). Wordt het afgewezen, dan is die dag weer "Vakantie: beschikbaar".
+  - Niet beschikbaar opgeven is geen vrij: het kost geen verlof en heeft geen akkoord nodig.
+- **Overzicht voor de bedrijfsleider** bij het plannen van een vakantie: per dag wie beschikbaar is, wie vrij heeft, wie niet kan, en wie nog niets heeft opgegeven (bijvoorbeeld "Kerstvakantie: 8 van 10 oproepkrachten beschikbaar, 2 nog niets opgegeven").
+- Nieuw (voorstel): een lijst `periods` met `{from, through, kind: 'vakantie'|'feestdag'|'studiedag', name}`. Niet beschikbaar opgeven gaat met de bestaande extra beschikbaarheid (`off`).
+- *Open vragen:* zie hoofdstuk 5, "Vakanties".
 
 **Notities "Extra"** (24 november, nog uit te werken met de eigenaar): 2 feestjes per kwartier binnen; etenstijden automatisch maken; planning medewerkers maken; welk pakket en pakketten voor volwassenen; lasergametijden; apen verwen(?). *Wat hiermee bedoeld wordt: navragen (hoofdstuk 5).*
 
