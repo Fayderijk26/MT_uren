@@ -1,4 +1,4 @@
-import {today,add,monday,weekday,ruleFor,dayTimes,closedDay,mustRead,weeklyFor} from './model.js';
+import {today,add,monday,weekday,ruleFor,dayTimes,closedDay,mustRead,weeklyFor,periodsOn} from './model.js';
 import {weeklyCard} from './weekly.js';
 import {h,button,card,clock,dateLabel,requestStatus,weekNames,leaveShort} from './view.js';
 
@@ -17,7 +17,11 @@ export function dayContent(db,user,date){
  // Niet beschikbaar voor één dag, en aangegeven beschikbaarheid bij een vrij-aanvraag van een oproepkracht (ronde 13).
  const free=rule?.off&&(rule.weekday?'Vrij':'Niet beschikbaar');
  const told=rule?.request&&'Aangegeven beschikbaarheid '+clock(rule);
- if(rule)items.push({text:free||told||(wholeDay?'Hele dag beschikbaar':'Beschikbaar '+clock(rule)),kind:'available'});
+ // Vakantie (ronde 18): niets opgegeven is beschikbaar; met vrij staat alleen het vrij er.
+ const leave=requests.some(r=>r.kind==='leave'&&r.status!=='rejected');
+ const holiday=rule?.holiday&&'Vakantie: beschikbaar';
+ if(rule&&!(rule.holiday&&leave))items.push({text:holiday||free||told
+  ||(wholeDay?'Hele dag beschikbaar':'Beschikbaar '+clock(rule)),kind:'available'});
  const what=r=>r.kind==='day'?'Beschikbaarheid '+clock(r):r.kind==='weekly'?'Vaste beschikbaarheid: '+(r.off?'niet beschikbaar':clock(r))
   :leaveShort(r)+(r.start?' '+clock(r):'');
  for(const r of requests)items.push({text:what(r)+' · '+requestStatus(r)+(r.response?' · '+r.response:''),
@@ -46,8 +50,9 @@ export function calendarPage(db,actor,view){
    continue;
   }
   const items=dayContent(db,actor.id,d).map(i=>'<span class="cal-'+i.kind+'">'+h(i.text)+'</span>').join('');
+  const marks=periodsOn(db,d).map(p=>'<span class="cal-period '+p.kind+'" title="'+h(p.name)+'">'+h(p.name)+'</span>').join('');
   grid+='<button class="calendar-day '+kind+'" data-act="calendarDay" data-id="'+d+'"><b>'+Number(d.slice(8))+'</b>'
-   +items+'</button>';
+   +marks+items+'</button>';
  }
  grid+='</div></div>';
  const monthName=new Intl.DateTimeFormat('nl-NL',{month:'long',year:'numeric'}).format(new Date(month+'T12:00Z'));

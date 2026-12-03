@@ -111,3 +111,11 @@ textarea{border-radius:8px;border:1px solid #cbd5c8;padding:10px 12px;font:inher
 .proposalactions>form,.proposalactions>button,.proposalactions>form>button{margin:0}.proposalactions form .err{display:none}
 .proposalactions form .err:not(:empty){display:block}#counter{margin-top:6px}
 .proposalwhy{font-size:13px;font-weight:650;color:#8b571c;background:#fdf0d9;border-radius:8px;padding:6px 10px;margin:4px 0 8px}
+/* Vakanties en drukke dagen (ronde 18) */
+.period{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
+.period.vakantie,.calendar-day .cal-period.vakantie{background:#e1effa;color:#1d4f7a}
+.period.feestdag,.calendar-day .cal-period.feestdag{background:#f6e6fa;color:#6a2a7a}
+.period.studiedag,.calendar-day .cal-period.studiedag{background:#fff1d6;color:#7a4d10}
+.calendar-day .cal-period{font-weight:700}
+.holidayactions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.calendar-day .cal-period{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}

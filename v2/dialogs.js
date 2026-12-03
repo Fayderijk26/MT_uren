@@ -3,7 +3,8 @@
 import {weeklyConflicts,needsQuestion,today,add,available,affected,remaining,TIMES,mayReopen,warnings,closed,
  asPlanned,activePeople,futureShifts,AREAS,absentMinutes,tracksHours,fallbackShift,sickable,pauseFor,
  minutes,dayOf,mayEnter,missing,saldo,vacationLeft,leaveDays,dayTimes,dayInfo,closedPeople,ruleFor,weekday,
- weekTimes,weeklyFor,publishBlockers} from './model.js';
+ weekTimes,weeklyFor,publishBlockers,holidayFor,holidayDeadline,holidayOffLeft,HOLIDAY_FULL,PERIOD_KINDS,
+ freeWindows} from './model.js';
 import {askText,reasonText,isExtra} from './offers.js';
 import {weeklyCard,weeklyTitle} from './weekly.js';
 import {h,button,form,field,pauseField,select,times,clock,dateLabel,name,weekNames,requestName,approvalText,
@@ -26,9 +27,44 @@ function calendarDay(db,actor,day){
  const item=i=>'<p>'+h(i.text)+'</p>'+(i.shift?button('Dienst bekijken','ownShift',i.shift.id)
   :i.offer?.turn==='employee'?button('Reageren','proposal',i.offer.id):'');
  let body=dayContent(db,actor.id,day).map(item).join('');
- if(day>=today())body+=(tracksHours(db,actor.id)?button('Vrij vragen','leave',day):'')
+ const holiday=holidayChoice(db,actor,day);
+ if(holiday)body+=holiday;
+ else if(day>=today())body+=(tracksHours(db,actor.id)?button('Vrij vragen','leave',day):'')
   +button('Beschikbaarheid opgeven','extra',day);
  return {title:dateLabel(day),body};
+}
+// Oproepkracht op een vakantiedag (ronde 18), tot de deadline: eerst de vraag of een deel van de dag kan.
+// "De hele dag niet" is de kleinere knop. Na 3 hele dagen in een week: alleen nog een deel van de dag of vrij vragen.
+function holidayChoice(db,actor,day){
+ const v=holidayFor(db,actor.id,day);
+ const free=db.requests.some(r=>r.kind==='leave'&&r.user===actor.id&&r.status!=='rejected'&&freeWindows(r,day).length);
+ if(!v||day<today()||today()>holidayDeadline(v)||free||db.shifts.some(s=>s.user===actor.id&&s.date===day))return '';
+ const part='<div id="partday" hidden>'+form('extra','<input type="hidden" name="date" value="'+day+'">'
+  +'<input type="hidden" name="mode" value="range">'+field('Vanaf','start','time','','required')
+  +field('Tot','end','time','','required'),'Versturen')+'</div>';
+ const reveal=button('Ik kan een deel van de dag','reveal','partday',true);
+ const actions=more=>'<div class="vactions holidayactions">'+reveal+more+'</div>'+part;
+ const left=holidayOffLeft(db,actor.id,day);
+ if(ruleFor(db,{user:actor.id,date:day}).off)return '<p class="notice">Je hebt Niet beschikbaar opgegeven. In de'
+  +' vakantie kunnen we alle handjes gebruiken. Kun je toch een deel van de dag?</p>'
+  +actions(button('Ik kan toch de hele dag','holidayAll',day));
+ if(left<=0)return '<p class="notice">'+h(HOLIDAY_FULL)+'</p>'+actions(button('Vrij vragen','leave',day));
+ return '<p class="notice">Het is vakantie: we kunnen alle handjes goed gebruiken! Kun je misschien een deel van de'
+  +' dag?</p>'+actions(button('Ik kan de hele dag niet','holidayOff',day))
+  +'<p class="hint">Je kunt deze week nog '+(left===1?'1 hele dag':left+' hele dagen')+' niet beschikbaar opgeven.</p>';
+}
+// Vakanties en drukke dagen (ronde 18): de lijst, weghalen en toevoegen. Alleen de bedrijfsleider.
+function periods(db,actor){
+ const span=p=>dateLabel(p.from)+(p.through!==p.from?' – '+dateLabel(p.through):'');
+ const row=p=>line(p.name+' · '+span(p),PERIOD_KINDS[p.kind],button('Weghalen','periodRemove',p.id));
+ const list=(db.periods||[]).filter(p=>p.through>=today()).sort((a,b)=>a.from.localeCompare(b.from));
+ const add=select('Soort','kind',Object.entries(PERIOD_KINDS))
+  +field('Naam','name','text','','required maxlength="40" placeholder="Bijvoorbeeld Kerstvakantie"')
+  +field('Van','from','date','','required')+field('Tot en met (bij meerdere dagen)','through','date')
+  +'<p class="hint">Vakantie: oproepkrachten zijn dan standaard de hele dag beschikbaar. Feestdag en studiedag'
+  +' zijn alleen een label. Is het park dicht? Gebruik dan Dag instellen.</p>';
+ return {title:'Vakanties en drukke dagen',body:(list.map(row).join('')||'<p>Nog niets ingesteld.</p>')
+  +'<h3>Toevoegen</h3>'+form('setPeriod',add,'Toevoegen')};
 }
 
 // Mijn dienst: wanneer, beschikbaarheid, ziek gemeld, en de knoppen Gewerkte uren en Ziek melden.
@@ -248,7 +284,7 @@ function availabilityDialog(db,actor,day,action){
 // Vaste werkdagen (ronde 13) = de vaste beschikbaarheid: per weekdag een vinkje met tijden.
 function fixedBoxes(db,user){
  const day=n=>{
-  const date=add(today(),(n-weekday(today())+7)%7),r=user?ruleFor({...db,extra:[]},{user,date}):null;
+  const date=add(today(),(n-weekday(today())+7)%7),r=user?ruleFor({...db,extra:[]},{user,date},false):null;
   const on=!!r&&!r.off,std=weekTimes(n);
   return '<div class="fixedday"><label><input type="checkbox" name="fixed" value="'+n+'"'+(on?' checked':'')+'> '
    +weekNames[n-1]+'</label>'+field('Van','start'+n,'time',on?r.start:std.start)
@@ -461,7 +497,7 @@ export const dialogs={
  weeklyEdit,weeklyView,
  calendarDay,ownShift,shiftDetails,standby,unplanned,sickAsk,sickUndoAsk,sickPick,fillPick,norm,closeMonth,reopenMonth,
  decision,
- person,planFromRules,approveAll,extraDecision,pubWeek,proposal,saldo:saldoDialog,dayEdit,
+ person,planFromRules,approveAll,extraDecision,pubWeek,proposal,saldo:saldoDialog,dayEdit,periods,
  entry:(db,actor,id)=>hoursDialog(db,actor,id,'entry'),
  inspect:(db,actor,id)=>hoursDialog(db,actor,id,'inspect'),
  leave:(db,actor,id)=>availabilityDialog(db,actor,id,'leave'),

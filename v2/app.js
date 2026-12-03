@@ -24,7 +24,7 @@ const read=()=>{
  migratePilot(data);
  // Oudere demogegevens: nieuwe lijsten en contracturen uit de proefdata aanvullen.
  data.normOverrides??=[];data.closedMonths??=[];data.monthReopens??=[];data.saldoCorrections??=[];
- data.leaveCorrections??=[];data.days??=[];data.weeklies??=[];
+ data.leaveCorrections??=[];data.days??=[];data.weeklies??=[];data.periods??=[];
  for(const p of data.people){
   p.contractHours??=pilotRoster().people.find(x=>x.id===p.id)?.contractHours;
   p.contract??=pilotRoster().people.find(x=>x.id===p.id)?.contract||(p.contractHours>0?'vast':'uren');
@@ -128,6 +128,10 @@ function show(action,id){
  if(action==='close'){modal.close();backToRequest();return}
  if(action==='approve'||action==='seen'){save(action,{id});return}
  if(action==='weeklyRead'){save('weeklyRead',{week:id});return}
+ // Vakantie (ronde 18): hele dag niet, toch de hele dag, of een periode weghalen.
+ if(action==='holidayOff'){save('extra',{date:id,off:true});return}
+ if(action==='holidayAll'){save('extra',{date:id});return}
+ if(action==='periodRemove'){save('setPeriod',{remove:id});return}
  if(action==='sickPaid'||action==='sickUnpaid'){save('sickDecide',{id,paid:action==='sickPaid'});return}
  if(action==='reactivate'){save('setActive',{id,active:true});return}
  if(action==='export'){exportMonthFile(view.month,id);return}

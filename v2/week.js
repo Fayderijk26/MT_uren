@@ -1,5 +1,5 @@
 import {today,add,monday,ruleFor,freeWindows,TIMES,availabilityConflict,mayPlanWeek,
- displayName,dayInfo,dayTimes,mustRead} from './model.js';
+ displayName,dayInfo,dayTimes,mustRead,periodsOn,holidayOverview} from './model.js';
 import {weeklyCard} from './weekly.js';
 import {h,card,button,clock,dateLabel,areaMark,leaveShort} from './view.js';
 
@@ -13,6 +13,8 @@ function availabilityNow(db,user,date){
  if(leave)return leaveShort(leave)+(leave.status==='pending'?' gevraagd':'')+(leave.start?' '+clock(leave):'');
  const rule=ruleFor(db,{user,date});
  if(!rule)return 'Onbekend';
+ // Oproepkracht in een vakantie, niets opgegeven (ronde 18).
+ if(rule.holiday)return 'Vakantie: beschikbaar';
  // Niet beschikbaar voor één dag (ronde 13) heeft geen weekdag; vaste vrije dag wel.
  if(rule.off)return rule.weekday?'Vrij':'Niet beschikbaar';
  // Hele dag: van het begin tot minstens het einde van de standaard werkdag van die dag.
@@ -47,8 +49,9 @@ function cell(db,person,date,readonly){
  return blocks.join('');
 }
 // Concept maken uit vaste beschikbaarheid, voor een week die nog niet voorbij is.
-const plan=(db,v,readonly)=>readonly||!mayPlanWeek(db,v.day)?''
- :button('Concept uit vaste beschikbaarheid','planFromRules',monday(v.day));
+const plan=(db,v,readonly)=>(readonly||!mayPlanWeek(db,v.day)?''
+ :button('Concept uit vaste beschikbaarheid','planFromRules',monday(v.day)))
+ +(readonly?'':button('Vakanties en drukke dagen','periods'));
 // Bovenbalk zoals bij Mijn rooster: links de knoppen, rechts ‹ Vandaag ›.
 const arrow=(day,text,sign)=>'<button class="secondary" data-act="week" data-id="'+day+'" aria-label="'+text+'">'
  +sign+'</button>';
@@ -59,11 +62,12 @@ const toolbar=(left,prev,next,unit)=>'<div class="calendar-toolbar"><div class="
 const shown=(db,days)=>db.people.filter(p=>p.active!==false
  ||db.shifts.concat(db.drafts).some(s=>s.user===p.id&&days.includes(s.date)));
 // Dicht of aangepaste openingstijden (ronde 12): een label bij de dag, voor iedereen.
+// Vakantie, feestdag of studiedag (ronde 18): de naam als label.
 export function dayMark(db,date){
  const d=dayInfo(db,date);
- if(!d)return '';
- return d.status==='closed'?'<span class="dayclosed">Dicht</span>'
+ const mark=!d?'':d.status==='closed'?'<span class="dayclosed">Dicht</span>'
   :'<span class="dayhours">Open '+h(d.open+'–'+d.close)+'</span>';
+ return mark+periodsOn(db,date).map(p=>'<span class="period '+p.kind+'">'+h(p.name)+'</span>').join('');
 }
 const shut=(db,date)=>dayInfo(db,date)?.status==='closed'?' closed':'';
 // Dagweergave voor een telefoon: per medewerker één regel met de diensten van die dag.
@@ -95,11 +99,30 @@ function weekView(db,v,readonly,pending){
  if(!readonly&&week.some(pending))html+=button('Week publiceren','pubWeek',first,true);
  return '<div class="weekview">'+html+'</div>';
 }
+// Vakantie (ronde 18), voor de bedrijfsleider: per dag welke oproepkrachten beschikbaar zijn.
+const names=(db,ids)=>ids.map(id=>displayName(db,id)).join(', ');
+function holidayDay(db,row){
+ const free=row.available.map(a=>displayName(db,a.user)+(a.whole?'':' ('+clock(a)+')'));
+ const text='Beschikbaar: '+(free.join(', ')||'geen')+(row.off.length?' · Niet: '+names(db,row.off):'')
+  +(row.free.length?' · Vrij: '+names(db,row.free):'')+(row.planned.length?' · Ingepland: '+names(db,row.planned):'');
+ return '<article class="vrow"><div><b>'+h(dateLabel(row.date))+'</b><small>'+h(text)+'</small></div></article>';
+}
+function holidayCards(db,first){
+ const days=Array.from({length:7},(_,i)=>add(first,i));
+ const periods=(db.periods||[]).filter(v=>v.kind==='vakantie'&&v.from<=days[6]&&v.through>=first);
+ return periods.map(v=>{
+  const o=holidayOverview(db,v,days);
+  const silent=o.silent.length?'<p class="hint">Nog niets opgegeven (dus de hele dag beschikbaar): '
+   +h(names(db,o.silent))+'</p>':'';
+  return card(h(v.name)+': oproepkrachten',o.days.map(r=>holidayDay(db,r)).join('')+silent);
+ }).join('');
+}
 // actor: wie kijkt. Nog niet gelezen weekly (ronde 14): eerst de weekly, het rooster van die week blijft verborgen.
 export function weekPage(db,v,readonly=false,actor=null){
  const pending=d=>db.drafts.some(s=>s.date===d)||db.offers.some(o=>o.row.date===d);
  const first=monday(v.day),weekly=actor?weeklyCard(db,actor,first):'';
  if(actor&&mustRead(db,actor.id,first))
   return card('Teamrooster',toolbar('',add(first,-7),add(first,7),'week')+weekly);
- return card('Teamrooster',dayView(db,v,readonly,pending)+weekView(db,v,readonly,pending)+weekly);
+ return card('Teamrooster',dayView(db,v,readonly,pending)+weekView(db,v,readonly,pending)+weekly)
+  +(readonly?'':holidayCards(db,first));
 }
