@@ -377,7 +377,7 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - **De leiding telt niet mee** (besluit eigenaar: de dagleiding doet vaak geen feestjes, maar kan het wel als het nodig is). Leidinggevenden en de bedrijfsleider met het vinkje staan apart als "Leiding kan bijspringen".
 - Te weinig: **alleen een waarschuwing** (besluit eigenaar). In het teamrooster onder de datum "Te weinig feestjesmensen: 1 van 2", en in het publiceervenster "Let op: za 12 dec: 10 feestjes, 1 feestjesmedewerker ingepland (minstens 2 nodig)." Publiceren kan gewoon.
 - Op Vandaag bij de leiding (kaart Wie werkt er vandaag?): "Vandaag 10 feestjes + lounge. Kunnen feestjes doen: A en B. Leiding kan bijspringen: C." Bij te weinig: "Let op: minstens 2 nodig."
-- De lounge telt niet mee voor het aantal feestjesmensen (niet besproken; aanpassen als het wel moet).
+- **De lounge telt mee** (besluit eigenaar 3 december): een afgehuurde lounge vraagt één feestjesmedewerker extra. 8 feestjes + lounge → minstens 3.
 - Later misschien een koppeling met het reserveringssysteem (alleen als dat systeem dat toelaat).
 - Nieuw: bij een persoon `parties` (ja/nee); een lijst `parties` met `{date, count, lounge, by, at}`.
 

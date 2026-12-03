@@ -303,7 +303,8 @@ export function holidayOverview(db,v,dates){
 }
 // Feestjes (ronde 16): per dag het aantal feestjes en of de lounge is afgehuurd, in db.parties
 // ({date, count, lounge, by, at}). De leiding en de bedrijfsleider vullen het in.
-// Per feestjesmedewerker maximaal 5 feestjes. Leiding met Kan feestjes doen telt niet mee: die kan bijspringen.
+// Per feestjesmedewerker maximaal 5 feestjes; de lounge vraagt nog één feestjesmedewerker extra.
+// Leiding met Kan feestjes doen telt niet mee: die kan bijspringen.
 export const PARTY_MAX=5;
 export const partiesOn=(db,date)=>(db.parties||[]).find(x=>x.date===date);
 function setParties({db,actor,p}){
@@ -322,7 +323,7 @@ export function partyStaff(db,date,drafts=true){
  const users=[...new Set(rows.filter(s=>s.date===date&&!s.deadline&&!s.sick).map(s=>s.user))]
   .filter(u=>db.people.find(p=>p.id===u)?.parties);
  const lead=u=>db.people.find(p=>p.id===u)?.role!=='employee';
- const count=e?.count||0,need=Math.ceil(count/PARTY_MAX),staff=users.filter(u=>!lead(u));
+ const count=e?.count||0,need=Math.ceil(count/PARTY_MAX)+(e?.lounge?1:0),staff=users.filter(u=>!lead(u));
  return {count,lounge:!!e?.lounge,need,staff,backup:users.filter(lead),short:staff.length<need};
 }
 // Toiletlijst (ronde 17): in het weekend en in vakanties drie rondes. Per ronde iemand die op dat moment werkt,
