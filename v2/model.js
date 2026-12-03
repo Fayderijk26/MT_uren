@@ -301,6 +301,30 @@ export function holidayOverview(db,v,dates){
   ||db.requests.some(r=>r.kind==='leave'&&r.user===p.id&&r.date<=v.through&&r.through>=v.from);
  return {days,silent:people.filter(p=>!said(p)).map(p=>p.id)};
 }
+// Feestjes (ronde 16): per dag het aantal feestjes en of de lounge is afgehuurd, in db.parties
+// ({date, count, lounge, by, at}). De leiding en de bedrijfsleider vullen het in.
+// Per feestjesmedewerker maximaal 5 feestjes. Leiding met Kan feestjes doen telt niet mee: die kan bijspringen.
+export const PARTY_MAX=5;
+export const partiesOn=(db,date)=>(db.parties||[]).find(x=>x.date===date);
+function setParties({db,actor,p}){
+ check(actor.role!=='employee','Alleen de leiding kan feestjes invullen.');
+ check(/^\d{4}-\d{2}-\d{2}$/.test(p.date||''),'Kies een dag.');
+ const count=Number(String(p.count??'').trim()||0);
+ check(Number.isInteger(count)&&count>=0&&count<=60,'Vul het aantal feestjes in (0 of meer).');
+ const lounge=p.lounge===true||p.lounge==='ja';
+ db.parties=(db.parties||[]).filter(x=>x.date!==p.date);
+ if(count||lounge)db.parties.push({date:p.date,count,lounge,by:actor.id,at:new Date().toISOString()});
+}
+// Wie die dag feestjes kan doen. drafts: ook concepten meetellen (bij het plannen).
+export function partyStaff(db,date,drafts=true){
+ const e=partiesOn(db,date),rows=drafts?db.shifts.filter(s=>!db.drafts.some(d=>d.id===s.id)).concat(db.drafts)
+  :db.shifts;
+ const users=[...new Set(rows.filter(s=>s.date===date&&!s.deadline&&!s.sick).map(s=>s.user))]
+  .filter(u=>db.people.find(p=>p.id===u)?.parties);
+ const lead=u=>db.people.find(p=>p.id===u)?.role!=='employee';
+ const count=e?.count||0,need=Math.ceil(count/PARTY_MAX),staff=users.filter(u=>!lead(u));
+ return {count,lounge:!!e?.lounge,need,staff,backup:users.filter(lead),short:staff.length<need};
+}
 // Norm tot nu toe: in de lopende maand de maandnorm naar rato van de kalenderdagen tot en met vandaag.
 // Een voorbije maand: de hele norm; een maand die nog moet komen: 0.
 export function normSoFar(db,user,month,day=today()){
@@ -914,7 +938,10 @@ function savePerson({db,admin,p}){
    'Vul de vakantiedagen in als een aantal dagen (0 of meer).');
   vacation.leaveYear=old?.leaveYear||today().slice(0,4);
  }
+ // Kan feestjes doen (ronde 16).
+ const parties=p.parties===true||p.parties==='ja';
  const fields={name,role:p.role,contract:p.contract,contractHours:hours,phone,areas,tracksHours:p.tracksHours!==false,
+  parties,
   ...pay,...vacation};
  if(old)Object.assign(old,fields);else db.people.push({id:crypto.randomUUID(),...fields,active:true});
  if(p.fixed!==undefined)setFixedDays(db,old?.id||db.people.at(-1).id,p);
@@ -1073,6 +1100,7 @@ const actions={
   draft: saveDraft,
   setDay,
   setPeriod,
+  setParties,
   publish: publishDrafts,
   weeklySave: saveWeekly,
   weeklyRead: readWeekly,

@@ -1,6 +1,6 @@
-import {today,add,monday,weekday,ruleFor,dayTimes,closedDay,mustRead,weeklyFor,periodsOn} from './model.js';
+import {today,add,monday,weekday,ruleFor,dayTimes,closedDay,mustRead,weeklyFor,periodsOn,partiesOn} from './model.js';
 import {weeklyCard} from './weekly.js';
-import {h,button,card,clock,dateLabel,requestStatus,weekNames,leaveShort} from './view.js';
+import {h,button,card,clock,dateLabel,requestStatus,weekNames,leaveShort,partyText} from './view.js';
 
 // Wat er op een dag voor iemand staat: diensten, beschikbaarheid, aanvragen en voorstellen.
 export function dayContent(db,user,date){
@@ -51,8 +51,10 @@ export function calendarPage(db,actor,view){
   }
   const items=dayContent(db,actor.id,d).map(i=>'<span class="cal-'+i.kind+'">'+h(i.text)+'</span>').join('');
   const marks=periodsOn(db,d).map(p=>'<span class="cal-period '+p.kind+'" title="'+h(p.name)+'">'+h(p.name)+'</span>').join('');
+  // Feestjes (ronde 16): iedereen ziet het aantal, zonder oordeel.
+  const party=partiesOn(db,d)?'<span class="cal-party">'+h(partyText(partiesOn(db,d)))+'</span>':'';
   grid+='<button class="calendar-day '+kind+'" data-act="calendarDay" data-id="'+d+'"><b>'+Number(d.slice(8))+'</b>'
-   +marks+items+'</button>';
+   +marks+party+items+'</button>';
  }
  grid+='</div></div>';
  const monthName=new Intl.DateTimeFormat('nl-NL',{month:'long',year:'numeric'}).format(new Date(month+'T12:00Z'));

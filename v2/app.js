@@ -24,7 +24,7 @@ const read=()=>{
  migratePilot(data);
  // Oudere demogegevens: nieuwe lijsten en contracturen uit de proefdata aanvullen.
  data.normOverrides??=[];data.closedMonths??=[];data.monthReopens??=[];data.saldoCorrections??=[];
- data.leaveCorrections??=[];data.days??=[];data.weeklies??=[];data.periods??=[];
+ data.leaveCorrections??=[];data.days??=[];data.weeklies??=[];data.periods??=[];data.parties??=[];
  for(const p of data.people){
   p.contractHours??=pilotRoster().people.find(x=>x.id===p.id)?.contractHours;
   p.contract??=pilotRoster().people.find(x=>x.id===p.id)?.contract||(p.contractHours>0?'vast':'uren');
@@ -327,7 +327,7 @@ modal.addEventListener('submit',e=>{
   p.fixed=new FormData(f).getAll('fixed')}
  if(op==='planExtra'||op==='declineExtra')[p.user,p.date]=p.id.split('|');
  if(op==='saldoReset'||op==='leaveSet')p.user=p.id;
- if(op==='setDay')p.date=p.id;
+ if(op==='setDay'||op==='setParties')p.date=p.id;
  if(op==='setNorm'){p.user=p.id;p.month=view.month;p.minutes=Math.round(Number(p.hours)*60)}
  if(op==='closeMonth'||op==='reopenMonth'){p.month=p.id;p.confirm=Boolean(p.confirm)}
  if(['yes','no','counter'].includes(op)){p.answer=op;op='offer'}
