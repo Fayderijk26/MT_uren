@@ -50,12 +50,22 @@ test('Eva ziet eerst wat al gepland is; wijzigen kan (een dag extra), toevoegen 
  assert.throws(()=>apply(db,'eva','setPeriod',{...kerst,id:'weg'}),/Deze periode bestaat niet meer\./);
 });
 
-test('Op een laptop staat onder elke datum in het weekrooster Dag instellen (dicht of andere tijden)',t=>{
+test('Dicht zetten: Eva klikt in het weekrooster op de datum, of kiest de dag bij Vakanties en drukke dagen',t=>{
  at(t);
- const db=pilotRoster(),html=weekPage(db,{day:'2026-12-21'},false,person(db,'eva'));
- const grid=html.slice(html.indexOf('weekgrid'));
- assert.match(grid,/data-act="dayEdit" data-id="2026-12-21">Dag instellen</);
- assert.doesNotMatch(weekPage(db,{day:'2026-12-21'},true,person(db,'iris')),/dayEdit/,'alleen de bedrijfsleider');
+ let db=pilotRoster();
+ const grid=weekPage(db,{day:'2026-12-01'},false,person(db,'eva')).split('weekgrid')[1];
+ assert.match(grid,/data-act="dayEdit" data-id="2026-12-01">di 1 dec</);
+ assert.doesNotMatch(grid,/>Dag instellen</,'geen losse knop bij elke dag');
+ const lead=weekPage(db,{day:'2026-12-01'},true,person(db,'iris')).split('weekgrid')[1];
+ assert.match(lead,/data-act="day" data-id="2026-12-01"/,'de leiding bekijkt alleen de dag');
+ let body=dialogs.periods(db,person(db,'eva')).body;
+ assert.match(body,/data-act="reveal" data-id="newday">Dag dicht of andere tijden</);
+ assert.match(body,/<form data-op="dayPick"/);
+ db=apply(db,'eva','setDay',{date:'2026-12-01',status:'closed',paid:'ja'});
+ body=dialogs.periods(db,person(db,'eva')).body;
+ assert.match(body,/<b>Dicht · di 1 dec<\/b>/);
+ assert.match(body,/data-act="dayEdit" data-id="2026-12-01">Wijzigen</);
+ assert.match(body,/data-act="dayReset" data-id="2026-12-01">Weghalen</);
 });
 
 test('Alleen de bedrijfsleider zet vakanties; naam, soort en datums moeten kloppen',t=>{

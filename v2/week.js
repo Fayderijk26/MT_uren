@@ -97,8 +97,7 @@ function weekView(db,v,readonly,pending){
  const left=(v.single?button('Hele week','week',first):'')+plan(db,v,readonly);
  let html=toolbar(left,add(first,-7),add(first,7),'week');
  html+='<div class="weekscroll"><table class="weekgrid"><thead><tr><th>Medewerker</th>'
-  +days.map(d=>'<th class="'+current(d)+shut(db,d)+'">'+button(dateLabel(d),'day',d)+dayMark(db,d)+partyMark(db,d)
-   +(readonly?'':'<button type="button" class="daysetting" data-act="dayEdit" data-id="'+d+'">Dag instellen</button>')+'</th>').join('')
+  +days.map(d=>'<th class="'+current(d)+shut(db,d)+'">'+button(dateLabel(d),readonly?'day':'dayEdit',d)+dayMark(db,d)+partyMark(db,d)+'</th>').join('')
   +'</tr></thead><tbody>';
  html+=shown(db,days).map(p=>'<tr><th scope="row">'+h(displayName(db,p.id))+'</th>'
   +days.map(d=>'<td class="'+current(d)+shut(db,d)+'">'+cell(db,p,d,readonly)+'</td>').join('')+'</tr>').join('')
