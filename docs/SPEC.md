@@ -440,3 +440,4 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - Dichte dagen worden ook overgeslagen bij automatisch plannen. Bij accepteren en publiceren
   controleert de app opnieuw of de dag open en de maand nog niet afgesloten is.
   Beschikbaarheid vanaf 00:00 blijft bij opnieuw openen behouden.
+- In het medewerkersoverzicht ziet de bedrijfsleider de huidige contracturen en toekomstige wijzigingen met ingangsdatum.

@@ -83,3 +83,16 @@ test('Een doorbetaalde sluitingsdag telt ook in het totaal van de uitgebreide ex
  const sheet=exportData(db,'2026-12').full.sheets[0];
  assert.deepEqual(sheet.rows.find(r=>r[0]==='1004')[sheet.head.indexOf('Totaal')],{hours:480});
 });
+
+test('Een wissel in maart verbergt de ingangsdatum van een wijziging in januari niet',async t=>{
+ const db=edit(december(t),{contractHours:32,contractFrom:'2027-01-01'});
+ const changed=edit(db,{contractHours:28,contractFrom:'2027-03-01'});
+ const {peoplePage}=await import('../v2/people.js');
+ assert.match(peoplePage(changed,changed.people[0]),/01-01-2027.*32 uur per week.*01-03-2027.*28 uur per week/);
+});
+
+test('Eva kan geen contractwijziging plannen na het einde van het dienstverband',t=>{
+ const db=december(t);
+ assert.throws(()=>edit(db,{employedThrough:'2026-12-30',contractFrom:'2027-01-01',contractHours:36}),
+  /dienstverband/);
+});

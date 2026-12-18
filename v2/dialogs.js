@@ -4,7 +4,7 @@ import {weeklyConflicts,needsQuestion,today,add,available,affected,remaining,TIM
  asPlanned,activePeople,futureShifts,AREAS,absentMinutes,tracksHours,fallbackShift,sickable,pauseFor,
  minutes,dayOf,mayEnter,missing,saldo,vacationLeft,leaveDays,dayTimes,dayInfo,closedPeople,ruleFor,weekday,
  weekTimes,weeklyFor,publishBlockers,holidayFor,holidayDeadline,holidayOffLeft,HOLIDAY_FULL,PERIOD_KINDS,
- freeWindows,partiesOn,partyStaff} from './model.js';
+ freeWindows,partiesOn,partyStaff,nextContractDate} from './model.js';
 import {askText,reasonText,isExtra} from './offers.js';
 import {weeklyCard,weeklyTitle} from './weekly.js';
 import {h,button,form,field,pauseField,select,times,clock,dateLabel,name,weekNames,requestName,approvalText,
@@ -360,7 +360,7 @@ function person(db,actor,id){
   +(id?'<p class="hint"><b>Let op!</b> Een contractwijziging gaat in op de eerste dag van de maand. '
    +'Controleer de ingangsdatum, ook als je uren bijhouden wijzigt.</p>'
    +field('Contractwijziging vanaf','contractFrom','date',
-    [p.contractFrom||'',today().slice(0,7)+'-01'].sort().at(-1),'required'):'')
+    nextContractDate(p),'required'):'')
   +select('Contract','contract',[['vast','Vast (met maandnorm)'],['uren','Oproep (betaald per gewerkt uur)']],p.contract)
   +select('Uren bijhouden','tracksHours',[['yes','Ja'],['no','Nee (niet per uur betaald)']],
    p.tracksHours===false?'no':'yes')

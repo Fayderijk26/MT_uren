@@ -89,6 +89,9 @@ export function contractAt(person,date=today()){
  if(!person?.contractFrom||date>=person.contractFrom)return person;
  return person.contractHistory.findLast(c=>c.contractFrom<=date);
 }
+export const plannedContracts=person=>[...(person.contractHistory||[]),person]
+ .filter(c=>c.contractFrom>today()&&(!person.employedThrough||c.contractFrom<=person.employedThrough));
+export const nextContractDate=person=>[person.contractFrom||'',today().slice(0,7)+'-01'].sort().at(-1);
 const employed=(person,date)=>(!person.employedFrom||person.employedFrom<=date)
  &&(!person.employedThrough||date<=person.employedThrough);
 function checkEmployment(db,user,date){
@@ -561,7 +564,8 @@ function setNorm({db,actor,p}){
 // de bedrijfsleider, na de maand of op de laatste dag; die uren zijn meteen goedgekeurd (SPEC 9e).
 function submitHours({db,actor,p,s}){
  const forOther=s&&s.user!==actor.id;
- check(tracksHours(db,forOther?s.user:actor.id,s?.date),forOther?'Voor deze persoon worden geen uren bijgehouden.':NO_HOURS);
+ check(tracksHours(db,forOther?s.user:actor.id,s?.date),
+  forOther?'Voor deze persoon worden geen uren bijgehouden.':NO_HOURS);
  check(s&&!s.deadline&&(forOther||s.date<=today()),'Kies een eigen gewerkte dienst.');
  notClosed(db,s.date);
  if(forOther){const problem=fillProblem(db,actor,s);check(!problem,problem)}
@@ -726,7 +730,8 @@ function decideRequest({db,admin,p,r}){
    const left=r.type==='verlof'?vacationLeft(db,r.user):null,cost=r.kind==='leave'?leaveDays(db,r):0;
    check(left===null||cost<=left,displayName(db,r.user)+' heeft nog '+dayWord(left)+'; deze aanvraag is '+cost
     +'. Kies onbetaald vrij of pas het saldo vakantiedagen aan.');
-   check(!db.closedMonths.some(c=>c.month>=r.date.slice(0,7)&&c.month<=r.through.slice(0,7)),'Deze maand is afgesloten.');
+   check(!db.closedMonths.some(c=>c.month>=r.date.slice(0,7)&&c.month<=r.through.slice(0,7)),
+    'Deze maand is afgesloten.');
    r.dropped=[];
    for(const old of affected(db,r)){
     check(!db.hours[old.id],'Bij deze dienst zijn al uren ingediend.');
@@ -1006,8 +1011,10 @@ function employmentDates(db,old,p){
 }
 function contractChange(db,old,p,terms){
  if(!old||Object.keys(terms).every(k=>(old[k]??true)===terms[k]))return {};
- const from=p.contractFrom??today().slice(0,7)+'-01';
+ const from=p.contractFrom??nextContractDate(old);
  checkDate(from);
+ const end=p.employedThrough??old.employedThrough;
+ check(!end||from<=end,'Kies een ingangsdatum binnen het dienstverband.');
  check(from.endsWith('-01'),'Een contractwijziging kan alleen op de eerste dag van de maand ingaan.');
  check(!db.closedMonths.some(c=>c.month>=from.slice(0,7)),'Deze wijziging raakt een afgesloten maand.');
  if(!terms.tracksHours){
@@ -1083,7 +1090,8 @@ const mayReportFor=(db,actor,s)=>actor.role==='admin'||actor.role==='lead'&&lead
 export function sickProblem(db,actor,s){
  if(!s)return 'Deze dienst bestaat niet.';
  if(closed(db,s.date))return 'Deze maand is afgesloten.';
- if(!tracksHours(db,s.user,s.date))return 'Voor '+(s.user===actor.id?'jou':'deze persoon')+' worden geen uren bijgehouden.';
+ if(!tracksHours(db,s.user,s.date))
+  return 'Voor '+(s.user===actor.id?'jou':'deze persoon')+' worden geen uren bijgehouden.';
  if(s.sick)return 'Deze dienst is al ziek gemeld.';
  if(s.deadline)return 'Een stand-bydienst kun je niet ziek melden.';
  if(s.unplanned)return 'Een ongeplande dienst kun je niet ziek melden.';
