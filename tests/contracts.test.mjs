@@ -15,7 +15,7 @@ function december(t){
 const row=(db,month,user='elise')=>monthSummary(db,month).find(r=>r.user===user);
 const save=(db,data)=>apply(db,'eva','savePerson',data);
 const edit=(db,data)=>save(db,{...db.people.find(p=>p.id==='elise'),...data});
-const newPerson={name:'Test',role:'employee',contract:'vast',contractHours:24,areas:['Vloer']};
+const newPerson={name:'Test',role:'employee',contract:'vast',contractHours:24,areas:['Vloer'],staffNumber:'2001'};
 
 test('Nieuwe collega begint zonder oude minuren en krijgt alleen een norm voor de dagen in dienst',t=>{
  const db=save(december(t),{...newPerson,employedFrom:'2026-12-16',employedThrough:'2026-12-25'});
