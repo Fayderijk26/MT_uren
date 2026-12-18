@@ -437,3 +437,6 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - Inactieve profielen mogen geen acties meer uitvoeren, ook niet via een open sessie.
   Alleen een geplande, niet-zieke dienst zonder stand-by geeft een leidinggevende dagleiding.
   De eigen uren van leiding blijven direct goedgekeurd.
+- Dichte dagen worden ook overgeslagen bij automatisch plannen. Bij accepteren en publiceren
+  controleert de app opnieuw of de dag open en de maand nog niet afgesloten is.
+  Beschikbaarheid vanaf 00:00 blijft bij opnieuw openen behouden.

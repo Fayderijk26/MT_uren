@@ -769,11 +769,15 @@ function resolveStandby({db,admin,s,p,op}){
   announce(db,s,'Je bent opgeroepen: '+s.start+'–'+s.end);
  }
 }
+function checkPlan(db,row){
+ notClosed(db,row.date);
+ checkEmployment(db,row.user,row.date);
+ check(!closedDay(db,row.date),'Het park is dicht op deze dag.');
+ check(isActive(db,row.user),'Deze medewerker is inactief.');
+}
 function saveDraft({db,actor,admin,p,s}){
  check(admin&&db.people.some(x=>x.id===p.user)&&p.date>=today(),'Controleer de medewerker en datum.');interval(p);
-  checkEmployment(db,p.user,p.date);
-  check(!closedDay(db,p.date),'Het park is dicht op deze dag.');
-  check(isActive(db,p.user),'Deze medewerker is inactief.');
+  checkPlan(db,p);
   check(!s?.sick,'Deze dienst is ziek gemeld. Trek de ziekmelding eerst in.');
   const id=p.id||crypto.randomUUID(), prior=db.drafts.find(d=>d.id===id);
   check(!s||(!db.hours[id]&&s.date===p.date&&s.user===p.user),'Deze dienst kan niet worden gewijzigd.');
@@ -831,7 +835,7 @@ function planFromRules({db,admin,p}){
  for(const person of activePeople(db))for(let i=0;i<7;i++){
   const date=add(week,i),rule=ruleFor(db,{user:person.id,date});
   // Oproepkrachten in een vakantie: iedereen is beschikbaar, de bedrijfsleider plant ze zelf in (ronde 18).
-  if(!rule||rule.off||holidayFor(db,person.id,date))continue;
+  if(!rule||rule.off||closedDay(db,date)||holidayFor(db,person.id,date))continue;
   const row={user:person.id,date,start:rule.start,end:rule.end,area:areaFor(db,person.id)};
   const free=freeRequests(db,row).filter(r=>r.status==='approved').flatMap(r=>freeWindows(r,date));
   rows.push(...free.reduce((parts,w)=>parts.flatMap(part=>remaining(part,w)),[row]));
@@ -908,6 +912,7 @@ function publishDrafts({db,actor,admin,p:input}){
   db.published??=[];
   for(let d=p.date;d<=p.through;d=add(d,1))if(!db.published.includes(d))db.published.push(d);
   for(const {before,accepted,...row} of chosen){
+   checkPlan(db,row);
    const old=db.shifts.find(s=>s.id===row.id);
    check((old?JSON.stringify(old):null)===before&&!db.hours[row.id],
     'De dienst is intussen gewijzigd. Controleer het concept.');
@@ -1149,6 +1154,7 @@ function answerOffer({db,actor,admin,p}){
    Object.assign(o.row,{start:p.start,end:p.end});o.turn='admin';return;
   }
   if(p.answer==='yes'){
+   checkPlan(db,o.row);
    const old=db.shifts.find(s=>s.id===o.row.id);
    check((old?JSON.stringify(old):null)===o.before&&!db.hours[o.row.id],'De oorspronkelijke dienst is gewijzigd.');
    for(const request of freeRequests(db,o.row)){

@@ -26,3 +26,21 @@ test('Sylvia werkt ongepland en krijgt daardoor geen dagleiding of rechten over 
  assert.throws(()=>apply(db,'sylvia','approve',{id:shift.id}),/beoordeeld/);
  assert.equal(db.hours[db.shifts.at(-1).id].status,'approved');
 });
+
+test('Een eerder gevraagd dienstvoorstel kan niet meer doorgaan op een gesloten dag',t=>{
+ const date='2027-01-07';
+ let db=apply(demo(t),'eva','draft',{...times,date,user:'mieke'});
+ db=apply(db,'eva','publish',{date,weekly:'Test'});
+ db=apply(db,'eva','setDay',{date,status:'closed',paid:'nee'});
+ const id=db.offers.at(-1).id;
+ assert.throws(()=>apply(db,'mieke','offer',{id,answer:'yes'}),/dicht/);
+ assert.doesNotThrow(()=>apply(db,'mieke','offer',{id,answer:'no'}));
+});
+
+test('Het automatisch gemaakte concept slaat een dichte dag over',t=>{
+ const date='2027-01-07';
+ const db=apply(demo(t),'eva','setDay',{date,status:'closed',paid:'nee'});
+ const planned=apply(db,'eva','planFromRules',{week:'2027-01-04'});
+ assert.ok(planned.drafts.length);
+ assert.ok(!planned.drafts.some(s=>s.date===date));
+});

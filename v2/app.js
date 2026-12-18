@@ -18,7 +18,6 @@ if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(pilotRoste
 const read=()=>{
  const stored=localStorage.getItem(key),data=JSON.parse(stored);
  for(const r of [...data.rules,...data.extra]){
-  if(r.start==='00:00')r.start='08:30';
   if(r.end==='23:59')r.end='18:00';
  }
  migratePilot(data);
