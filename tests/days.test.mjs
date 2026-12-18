@@ -66,7 +66,7 @@ test('Een dichte dag is in het rooster lichtrood met Dicht, en er kan niemand wo
  assert.match(weekPage(db,{day}),/class="dayclosed"[^>]*>Dicht</);
  assert.match(weekPage(db,{day,single:true}),/class="[^"]*closed[^"]*"/);
  assert.throws(()=>apply(db,'eva','draft',{user:'isis',date:day,start:'10:00',end:'16:00',area:'Vloer'}),
-  /Het park is dicht op deze dag\./);
+  /Het park is dicht op 10 december\. Plan Isis N op een andere dag\./);
 });
 
 test('Een dag met diensten kan niet dicht; eerst de diensten weghalen',t=>{
