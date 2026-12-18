@@ -26,24 +26,26 @@ const rowOf=(sheet,first)=>sheet.rows.find(r=>r[0]===first);
 test('Export loonadministratie: één regel per persoon, uren als decimaal, ziek en verlof in eigen kolommen',t=>{
  const {pay}=exportData(november(t),'2026-11');
  assert.deepEqual(pay.sheets[0].head,['Personeelsnummer','Achternaam en voorletters','Voornaam','Vast of oproep',
-  'Percentage','Uren gewerkt','Dagen gewerkt','Ziek (uren)','Verlof (uren)']);
+  'Percentage','Uren gewerkt','Dagen gewerkt','Ziek doorbetaald (uren)','Wachtdagen','Verlof (uren)',
+  'Bijzonder verlof betaald (uren)','Dicht doorbetaald (uren)']);
  const elise=rowOf(pay.sheets[0],'1004');
- assert.deepEqual(elise,['1004','Bakker, E.','Elise','Vast','',{hours:13*60},2,{hours:9*60},{hours:0}]);
+ assert.deepEqual(elise,['1004','Bakker, E.','Elise','Vast','',{hours:13*60},2,{hours:9*60},0,{hours:0},
+  {hours:0},{hours:0}]);
  assert.equal(rowOf(pay.sheets[0],'1005')[3],'Oproep');
  assert.equal(pay.file,'MonkeyTown-loonadministratie-2026-11');
 });
 
 test('Uitgebreide export voor de bedrijfsleiders: gewerkt, ziek, verlof, onbetaald vrij, totaal, norm, verschil, saldo',t=>{
  const {full}=exportData(november(t),'2026-11');
- assert.deepEqual(full.sheets[0].head,['Personeelsnummer','Naam','Contract','Gewerkt','Ziek','Verlof',
-  'Bijzonder verlof','Onbetaald vrij','Overuren ingezet','Totaal','Norm','Verschil','Saldo']);
+ assert.deepEqual(full.sheets[0].head,['Personeelsnummer','Naam','Contract','Gewerkt','Ziek doorbetaald','Wachtdagen','Verlof',
+  'Bijzonder verlof betaald','Dicht doorbetaald','Onbetaald vrij','Overuren ingezet','Totaal','Norm','Verschil','Saldo']);
  const elise=rowOf(full.sheets[0],'1004');
- assert.deepEqual(elise.slice(1,10),['Elise B','Vast',{hours:780},{hours:540},{hours:0},{hours:0},{hours:0},{hours:0},
-  {hours:1320}]);
- assert.deepEqual(elise[10],{hours:104*60});
- assert.deepEqual(elise[11],{hours:1320-104*60});
- assert.deepEqual(elise[12],{hours:0},'november is nog niet afgesloten');
- assert.deepEqual(rowOf(full.sheets[0],'1005').slice(10),['','',''],'contract Uren: geen norm, verschil of saldo');
+ assert.deepEqual(elise.slice(1,12),['Elise B','Vast',{hours:780},{hours:540},0,{hours:0},{hours:0},{hours:0},
+  {hours:0},{hours:0},{hours:1320}]);
+ assert.deepEqual(elise[12],{hours:104*60});
+ assert.deepEqual(elise[13],{hours:1320-104*60});
+ assert.deepEqual(elise[14],{hours:0},'november is nog niet afgesloten');
+ assert.deepEqual(rowOf(full.sheets[0],'1005').slice(12),['','',''],'contract Uren: geen norm, verschil of saldo');
  assert.equal(full.sheets[1].name,'Diensten');
  assert.equal(full.file,'MonkeyTown-uitgebreid-2026-11');
 });

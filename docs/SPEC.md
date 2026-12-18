@@ -270,6 +270,12 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - **Uitgebreide export** voor de bedrijfsleiders: daarbij gewerkt, ziek, verlof, onbetaald vrij, totaal, norm, verschil en saldo. Later misschien: hoe vaak ziek, hoeveel extra beschikbaarheid, hoeveel vrij gevraagd.
 - Na het afsluiten gaan beide bestanden per mail naar alle bedrijfsleiders (de mail komt na ronde 8). Automatisch naar de loonadministratie: voorlopig niet.
 - Nieuwe velden bij een persoon: personeelsnummer, achternaam, voorletters, voornaam (nu één veld `name`).
+- **Aangevuld 18 december (plan livegang, stap 1):** de loonexport heeft nu ook de kolommen Wachtdagen (aantal),
+  Bijzonder verlof betaald (uren) en Dicht doorbetaald (uren); Ziek heet Ziek doorbetaald. De uitgebreide export
+  heeft dezelfde kolommen erbij. Welke kolommen de loonadministratie echt wil, is nog navragen.
+- **Controles bij afsluiten** (naast de bestaande): ieder in de afrekening heeft een personeelsnummer, geen twee
+  mensen hebben hetzelfde nummer, en goedgekeurde uren van dezelfde persoon op dezelfde dag overlappen niet
+  (anders zouden ze dubbel worden betaald). Afsluiten kan pas als dit klopt.
 
 *Voorlopige keuzes van vóór het gesprek (ter vergelijking; de uitkomst staat hierboven):*
 | Onderwerp | Nu (voorlopig) | Of liever |

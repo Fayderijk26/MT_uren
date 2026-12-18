@@ -79,13 +79,14 @@ export function exportData(db,month){
  const rows=monthSummary(db,month),who=id=>db.people.find(p=>p.id===id);
  const hours=m=>({hours:m}),vast=r=>r.norm!==null;
  const payRow=r=>{const p=who(r.user);return [p.staffNumber||'',[p.lastName,p.initials].filter(Boolean).join(', '),
-  p.firstName||'',vast(r)?'Vast':'Oproep','',hours(r.approved),r.days,hours(r.sick),hours(r.leave)]};
+  p.firstName||'',vast(r)?'Vast':'Oproep','',hours(r.approved),r.days,hours(r.sick),r.waitShifts,hours(r.leave),
+  hours(r.special),hours(r.closedPaid)]};
  const nextMonth=add(lastDay(month),1).slice(0,7);
  const fullRow=r=>{
   const own=saldo(db,r.user,nextMonth,month+'-01');
   return [who(r.user).staffNumber||'',name(db,r.user),
-  vast(r)?'Vast':'Oproep',...[r.approved,r.sick,r.leave,r.special,r.unpaid,r.overtime,
-   r.approved+r.sick+r.leave+r.special+r.closedPaid].map(hours),
+  vast(r)?'Vast':'Oproep',hours(r.approved),hours(r.sick),r.waitShifts,...[r.leave,r.special,r.closedPaid,r.unpaid,
+   r.overtime,r.approved+r.sick+r.leave+r.special+r.closedPaid].map(hours),
   ...(vast(r)?[r.norm,r.diff].map(hours):['','']),own===null?'':hours(own)]};
  const shifts=db.shifts.filter(s=>s.date.startsWith(month+'-')&&db.hours[s.id]?.status==='approved')
   .sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start))
@@ -94,10 +95,11 @@ export function exportData(db,month){
  const metadata={revision:db.monthReopens.filter(r=>r.month===month).length,closed:closed(db,month+'-01')};
  const pay={file:'MonkeyTown-loonadministratie-'+month,metadata,sheets:[{name:'Loonadministratie',
   head:['Personeelsnummer','Achternaam en voorletters','Voornaam','Vast of oproep','Percentage','Uren gewerkt',
-   'Dagen gewerkt','Ziek (uren)','Verlof (uren)'],rows:rows.map(payRow)}]};
+   'Dagen gewerkt','Ziek doorbetaald (uren)','Wachtdagen','Verlof (uren)','Bijzonder verlof betaald (uren)',
+   'Dicht doorbetaald (uren)'],rows:rows.map(payRow)}]};
  const full={file:'MonkeyTown-uitgebreid-'+month,metadata,sheets:[{name:'Maandoverzicht',
-  head:['Personeelsnummer','Naam','Contract','Gewerkt','Ziek','Verlof','Bijzonder verlof','Onbetaald vrij',
-   'Overuren ingezet','Totaal','Norm','Verschil',
+  head:['Personeelsnummer','Naam','Contract','Gewerkt','Ziek doorbetaald','Wachtdagen','Verlof',
+   'Bijzonder verlof betaald','Dicht doorbetaald','Onbetaald vrij','Overuren ingezet','Totaal','Norm','Verschil',
 'Saldo'],rows:rows.map(fullRow)},{name:'Diensten',
   head:['Personeelsnummer','Naam','Datum','Begin','Einde','Pauze','Netto gewerkt'],rows:shifts}]};
  return {pay,full};

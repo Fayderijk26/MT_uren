@@ -542,7 +542,26 @@ function closeMonth({db,actor,p}){
   +'. Vul hun uren eerst in.');
  check(!open.length||p.confirm===true,'Niet ingevuld bij: '+who(open)
   +'. Deze diensten tellen niet mee. Bevestig om af te sluiten.');
+ payrollReady(db,p.month,rows);
  db.closedMonths.push({month:p.month,staff:rows.map(r=>r.user),by:actor.id,at:new Date().toISOString()});
+}
+// Vóór de loonadministratie (plan livegang 1.3): elk personeelsnummer ingevuld en uniek, en geen goedgekeurde
+// uren van dezelfde persoon die elkaar overlappen. Zo wordt niets dubbel of zonder nummer uitbetaald.
+function payrollReady(db,month,rows){
+ const people=rows.map(r=>db.people.find(x=>x.id===r.user)),nr=x=>String(x.staffNumber||'').trim();
+ const names=list=>list.map(x=>displayName(db,x.id)).join(', ');
+ const none=people.filter(x=>!nr(x));
+ check(!none.length,'Het personeelsnummer ontbreekt bij: '+names(none)+'. Vul het eerst in bij Medewerkers.');
+ for(const n of new Set(people.map(nr))){
+  const same=people.filter(x=>nr(x)===n);
+  check(same.length<2,'Hetzelfde personeelsnummer ('+n+') bij: '+names(same)+'. Pas het eerst aan bij Medewerkers.');
+ }
+ const done=db.shifts.filter(s=>s.date.startsWith(month+'-')&&db.hours[s.id]?.status==='approved');
+ for(const [i,s] of done.entries()){
+  const twin=done.slice(i+1).find(t=>t.user===s.user&&t.date===s.date&&intersects(db.hours[t.id],db.hours[s.id]));
+  check(!twin,'Uren overlappen bij: '+displayName(db,s.user)+' op '+longDate(s.date)
+   +'. Pas ze eerst aan, anders worden ze dubbel betaald.');
+ }
 }
 // Noodknop: een afgesloten maand weer openen, met reden. Wordt vastgelegd in monthReopens.
 function reopenMonth({db,actor,p}){
