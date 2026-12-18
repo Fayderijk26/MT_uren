@@ -50,3 +50,36 @@ test('Ander contract en stoppen met uren bijhouden laten oude saldi en beide exp
  assert.equal(saldo(off,'elise'),saldo(db,'elise'));
  assert.deepEqual(exportData(off,'2026-11'),exportData(db,'2026-11'));
 });
+
+test('Een saldocorrectie in december verandert de export van november niet',t=>{
+ const db=december(t);
+ const reset=apply(db,'eva','saldoReset',{user:'elise',reason:'Uitbetaald'});
+ assert.deepEqual(exportData(reset,'2026-11'),exportData(db,'2026-11'));
+});
+
+test('Een oproepcontract gaat pas op de afgesproken datum in, ook bij verlof en export',t=>{
+ const db=december(t);
+ const changed=edit(db,{contract:'uren',contractFrom:'2027-01-01'});
+ assert.doesNotThrow(()=>apply(changed,'elise','leave',{date:'2026-12-24',type:'verlof'}));
+ assert.throws(()=>apply(changed,'elise','leave',{date:'2027-01-04',type:'verlof'}),/vast contract/);
+ t.mock.timers.setTime(Date.parse('2027-01-06T12:00Z'));
+ assert.deepEqual(exportData(changed,'2026-11'),exportData(db,'2026-11'));
+});
+
+test('Eva kan geen uren verbergen die nog beoordeeld moeten worden',t=>{
+ december(t);
+ assert.throws(()=>edit(pilotRoster(),{tracksHours:false,contractFrom:'2026-11-01'}),/uren/);
+});
+
+test('Een latere deactivering haalt geen medewerker zonder diensten uit een afgesloten maand',t=>{
+ const db=december(t);
+ const closed=apply(db,'eva','closeMonth',{month:'2026-10',confirm:true});
+ const next=apply(closed,'eva','setActive',{id:'elise',active:false});
+ assert.deepEqual(row(next,'2026-10'),row(closed,'2026-10'));
+});
+
+test('Een doorbetaalde sluitingsdag telt ook in het totaal van de uitgebreide export',t=>{
+ const db=apply(december(t),'eva','setDay',{date:'2026-12-24',status:'closed',paid:'ja'});
+ const sheet=exportData(db,'2026-12').full.sheets[0];
+ assert.deepEqual(sheet.rows.find(r=>r[0]==='1004')[sheet.head.indexOf('Totaal')],{hours:480});
+});

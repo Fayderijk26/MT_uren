@@ -217,7 +217,7 @@ export function normMinutes(db,user,month){
  const person=db.people.find(p=>p.id===user);
  if(!person)return 0;
  const hours=contractAt(person,month+'-01').contractHours;
- return Math.round(hours*260*employmentDays(person,month)/Number(lastDay(month).slice(8)));
+ return Math.round(hours*60*52/12*employmentDays(person,month)/Number(lastDay(month).slice(8)));
 }
 // Aangepaste dagen (ronde 12): {date, status:'closed'|'hours', open, close, paid, by, at} in db.days.
 export const dayInfo=(db,date)=>db.days.find(d=>d.date===date);
@@ -251,8 +251,9 @@ function setDay({db,admin,actor,p}){
 export const PERIOD_KINDS={vakantie:'Vakantie',feestdag:'Feestdag',studiedag:'Studiedag'};
 export const periodsOn=(db,date)=>(db.periods||[]).filter(x=>x.from<=date&&x.through>=date);
 export const holidayOn=(db,date)=>periodsOn(db,date).find(x=>x.kind==='vakantie');
-const isOncall=(db,user)=>db.people.some(p=>p.id===user&&p.contract==='uren'&&p.active!==false);
-export const holidayFor=(db,user,date)=>isOncall(db,user)?holidayOn(db,date):undefined;
+const isOncall=(db,user,date)=>db.people.some(p=>p.id===user&&p.active!==false&&employed(p,date)
+ &&contractAt(p,date).contract==='uren');
+export const holidayFor=(db,user,date)=>isOncall(db,user,date)?holidayOn(db,date):undefined;
 // Niet beschikbaar doorgeven kan tot 3 weken voor de vakantie begint; per week maximaal 3 hele dagen.
 export const holidayDeadline=v=>add(v.from,-21);
 export const HOLIDAY_OFF_MAX=3;
@@ -292,7 +293,7 @@ function setPeriod({db,admin,actor,p}){
 export function holidayNotices(db,user,day=today()){
  const p=db.people.find(x=>x.id===user);
  if(!p||p.role==='admin'||p.active===false)return [];
- const oncall=p.contract==='uren';
+ const oncall=contractAt(p,day).contract==='uren';
  return (db.periods||[]).filter(v=>v.kind==='vakantie'&&(oncall?day>=add(v.from,-28)&&day<=holidayDeadline(v)
   :day>=add(v.from,-30)&&day<v.from)).map(v=>{
   const free=[];
@@ -304,10 +305,11 @@ export function holidayNotices(db,user,day=today()){
 // Overzicht voor de bedrijfsleider: per vakantiedag wie van de oproepkrachten beschikbaar is (met tijden),
 // wie niet kan, wie vrij heeft en wie al is ingepland. silent: nog niets opgegeven in de hele vakantie.
 export function holidayOverview(db,v,dates){
- const people=activePeople(db).filter(p=>p.contract==='uren');
+ const people=activePeople(db).filter(p=>dates.some(d=>d>=v.from&&d<=v.through&&isOncall(db,p.id,d)));
  const days=dates.filter(d=>d>=v.from&&d<=v.through).map(date=>{
   const row={date,available:[],off:[],free:[],planned:[]};
   for(const p of people){
+   if(!isOncall(db,p.id,date))continue;
    const s={user:p.id,date},rule=ruleFor(db,s);
    if(db.shifts.concat(db.drafts).some(x=>x.user===p.id&&x.date===date))row.planned.push(p.id);
    else if(db.requests.some(r=>r.kind==='leave'&&r.user===p.id&&r.status!=='rejected'&&freeWindows(r,date).length))
@@ -446,7 +448,8 @@ function setVacation({db,actor,admin,p}){
  db.leaveCorrections.push({user:p.user,days:days-now,reason:p.reason.trim(),by:actor.id,at:new Date().toISOString()});
 }
 const PAID_ONLY='Betaald verlof kan alleen bij een vast contract. Kies onbetaald vrij.';
-export const mayPaidLeave=(db,user)=>db.people.find(p=>p.id===user)?.contract==='vast';
+export const mayPaidLeave=(db,user,date=today())=>
+ contractAt(db.people.find(p=>p.id===user),date)?.contract==='vast';
 // Vrij in een maand, per soort, met minutes: hoeveel het telt. Verlof en betaald bijzonder verlof: elke vaste
 // werkdag 8 uur. Niet betaald bijzonder verlof: niets. Andere soorten: de vervallen (delen van) diensten.
 export function leaveItems(db,user,month,type='verlof'){
@@ -462,7 +465,9 @@ export function leaveItems(db,user,month,type='verlof'){
 // (wacht, aanpassen of ontbreekt), norm en verschil.
 export function monthSummary(db,month,day=today()){
  const worked=p=>db.shifts.some(s=>s.user===p.id&&s.date.startsWith(month+'-'));
- const include=p=>employmentDays(p,month)&&(p.active!==false||worked(p))&&tracksHours(db,p.id,month+'-01');
+ const staff=db.closedMonths.find(c=>c.month===month)?.staff;
+ const include=p=>staff?staff.includes(p.id):employmentDays(p,month)
+  &&(p.active!==false||worked(p))&&tracksHours(db,p.id,month+'-01');
  return db.people.filter(include).map(person=>{
   const {contract}=contractAt(person,month+'-01');
   const shifts=db.shifts.filter(s=>s.user===person.id&&!s.deadline&&s.date.startsWith(month+'-'))
@@ -495,8 +500,7 @@ export function monthSummary(db,month,day=today()){
 // Lopend saldo plus- en minuren (SPEC 9f): de verschillen van de afgesloten maanden plus de correcties van de
 // bedrijfsleider. Een maand telt mee zodra hij is afgesloten. Alleen bij een vast contract.
 // before: alleen maanden en correcties vóór die maand (saldo aan het begin van de maand).
-export function saldo(db,user,before='9999-12'){
- const date=before==='9999-12'?today():before+'-01';
+export function saldo(db,user,before='9999-12',date=before==='9999-12'?today():before+'-01'){
  if(contractAt(db.people.find(p=>p.id===user),date)?.contract!=='vast'||!tracksHours(db,user,date))return null;
  const months=db.closedMonths.filter(c=>c.month<before)
   .map(c=>monthSummary(db,c.month).find(r=>r.user===user)?.diff||0);
@@ -533,7 +537,7 @@ function closeMonth({db,actor,p}){
   +'. Vul hun uren eerst in.');
  check(!open.length||p.confirm===true,'Niet ingevuld bij: '+who(open)
   +'. Deze diensten tellen niet mee. Bevestig om af te sluiten.');
- db.closedMonths.push({month:p.month,by:actor.id,at:new Date().toISOString()});
+ db.closedMonths.push({month:p.month,staff:rows.map(r=>r.user),by:actor.id,at:new Date().toISOString()});
 }
 // Noodknop: een afgesloten maand weer openen, met reden. Wordt vastgelegd in monthReopens.
 function reopenMonth({db,actor,p}){
@@ -607,7 +611,7 @@ function reopenHours({db,actor,p,s}){
 
 // Oproepkracht vraagt vrij op een vaste dag (ronde 13): eerst de vraag of een andere dag wel kan.
 // In een vakantie geldt de vaste dag niet (ronde 18): dan geen vraag.
-export const needsInstead=(db,user,date,through=date)=>db.people.find(x=>x.id===user)?.contract==='uren'
+export const needsInstead=(db,user,date,through=date)=>isOncall(db,user,date)
  &&fixedDates(db,{user,date,through}).some(d=>!holidayOn(db,d));
 const INSTEAD='Kan je een andere dag toevallig wel werken? Kies ja met de dag(en) of nee.';
 function insteadDays(db,user,p,through){
@@ -625,7 +629,7 @@ function recordAvailability({db,actor,op,p}){
  check(p.date>=today(),'Kies vandaag of later.');
   const start=p.start||'',end=p.end||'';
   if(start||end)interval(p);
-  if(op==='leave')check(tracksHours(db,actor.id),NO_HOURS+' Overleg vrije dagen met de bedrijfsleider.');
+  if(op==='leave')check(tracksHours(db,actor.id,p.date),NO_HOURS+' Overleg vrije dagen met de bedrijfsleider.');
   if(op==='weekly')check(Number.isInteger(+p.weekday)&&+p.weekday>=1&&+p.weekday<=7,'Kies een weekdag.');
   if(op==='extra'){
    check(!db.shifts.some(s=>s.user===actor.id&&s.date===p.date),'Je bent op deze dag al ingepland.');
@@ -650,12 +654,12 @@ function recordAvailability({db,actor,op,p}){
    const type=op==='leave'?p.type||'onbetaald':undefined;
    if(op==='leave'){
     check(LEAVE_TYPES.includes(type),PICK_TYPE);
-    check(type!=='verlof'||mayPaidLeave(db,actor.id),PAID_ONLY);
-    check(type!=='overuren'||mayPaidLeave(db,actor.id),VAST_ONLY);
+    check(type!=='verlof'||mayPaidLeave(db,actor.id,p.date),PAID_ONLY);
+    check(type!=='overuren'||mayPaidLeave(db,actor.id,p.date),VAST_ONLY);
     check(type!=='verlof'||!start,WHOLE);
     if(type==='bijzonder')checkSpecial(p);
     // Vast contract (ronde 13): vrij vragen alleen voor een vaste werkdag; andere dagen: Niet beschikbaar.
-    check(!mayPaidLeave(db,actor.id)||leaveDays(db,{user:actor.id,date:p.date,through})>0,
+    check(!mayPaidLeave(db,actor.id,p.date)||leaveDays(db,{user:actor.id,date:p.date,through})>0,
      'Op deze dag werk je niet vast. Geef Niet beschikbaar op; daar is geen goedkeuring voor nodig.');
     const left=type==='verlof'?vacationLeft(db,actor.id,['approved','pending']):null;
     const want=leaveDays(db,{user:actor.id,date:p.date,through});
@@ -689,6 +693,7 @@ function decideRequest({db,admin,p,r}){
  check(admin&&r?.status==='pending','Alleen de bedrijfsleider kan een open aanvraag beoordelen.');
   if(!p.accept)check(p.reason?.trim(),'Geef een reden voor afwijzing.');
   if(p.accept&&r.kind==='weekly'){
+   check(!db.closedMonths.some(c=>c.month>=r.date.slice(0,7)),'Deze wijziging raakt een afgesloten maand.');
    const conflicts=weeklyConflicts(db,r);
    check(!conflicts.length||p.keep==='yes','Bekijk de bestaande diensten en bevestig dat ze blijven staan.');
    r.retained=conflicts.map(s=>({date:s.date,start:s.start,end:s.end}));
@@ -710,8 +715,8 @@ function decideRequest({db,admin,p,r}){
     r.askedType=r.type||'onbetaald';r.type=p.type;
     if(p.type==='bijzonder')Object.assign(r,{special:p.special,specialReason:specialReason(p)});
    }
-   check(r.type!=='verlof'||mayPaidLeave(db,r.user),PAID_ONLY);
-   check(r.type!=='overuren'||mayPaidLeave(db,r.user),VAST_ONLY);
+   check(r.type!=='verlof'||mayPaidLeave(db,r.user,r.date),PAID_ONLY);
+   check(r.type!=='overuren'||mayPaidLeave(db,r.user,r.date),VAST_ONLY);
    check(r.type!=='verlof'||!r.start,WHOLE);
    // Bijzonder verlof: de bedrijfsleider kiest of het betaald wordt (SPEC 9g, voorlopig).
    if(r.type==='bijzonder'){
@@ -721,7 +726,7 @@ function decideRequest({db,admin,p,r}){
    const left=r.type==='verlof'?vacationLeft(db,r.user):null,cost=r.kind==='leave'?leaveDays(db,r):0;
    check(left===null||cost<=left,displayName(db,r.user)+' heeft nog '+dayWord(left)+'; deze aanvraag is '+cost
     +'. Kies onbetaald vrij of pas het saldo vakantiedagen aan.');
-   check(!closed(db,r.date)&&!closed(db,r.through),'Deze maand is afgesloten.');
+   check(!db.closedMonths.some(c=>c.month>=r.date.slice(0,7)&&c.month<=r.through.slice(0,7)),'Deze maand is afgesloten.');
    r.dropped=[];
    for(const old of affected(db,r)){
     check(!db.hours[old.id],'Bij deze dienst zijn al uren ingediend.');
@@ -752,6 +757,7 @@ export function published(db,date){
 }
 function resolveStandby({db,admin,s,p,op}){
  check(admin&&s?.deadline,'Deze stand-by is al afgehandeld.');
+ notClosed(db,s.date);
  if(op==='release'){
   db.shifts=db.shifts.filter(row=>row.id!==s.id);
   announce(db,s,'Je hoeft niet te werken.');
@@ -999,6 +1005,10 @@ function contractChange(db,old,p,terms){
  checkDate(from);
  check(from.endsWith('-01'),'Een contractwijziging kan alleen op de eerste dag van de maand ingaan.');
  check(!db.closedMonths.some(c=>c.month>=from.slice(0,7)),'Deze wijziging raakt een afgesloten maand.');
+ if(!terms.tracksHours){
+  const entered=db.shifts.some(s=>s.user===old.id&&s.date>=from&&(db.hours[s.id]||s.sick));
+  check(!entered,'Er zijn al uren of ziekmeldingen. Kies een latere ingangsdatum.');
+ }
  const {contract,contractHours,tracksHours=true,contractFrom='',contractHistory=[]}=old;
  check(from>=contractFrom,'Kies de laatste ingangsdatum of een latere maand.');
  if(from!==contractFrom)contractHistory.push({contractFrom,contract,contractHours,tracksHours});
@@ -1056,6 +1066,7 @@ function setFixedDays(db,user,p){
   if(on)interval({start,end});
   const same=on?now&&!now.off&&now.start===start&&now.end===end&&!now.fortnightly:!now||now.off;
   if(same)continue;
+  notClosed(db,date);
   db.rules=db.rules.filter(r=>!(r.user===user&&r.weekday===n&&r.date===from));
   db.rules.push(on?{user,weekday:n,date:from,start,end}:{user,weekday:n,date:from,off:true});
  }

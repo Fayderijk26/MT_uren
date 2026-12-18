@@ -1,4 +1,4 @@
-import {monthSummary,net,closed,mayCloseMonth,mayRemind,mayReview,mayEnter,lastDay,saldo} from './model.js';
+import {add,monthSummary,net,closed,mayCloseMonth,mayRemind,mayReview,mayEnter,lastDay,saldo} from './model.js';
 import {button,card,line,field,name,dateLabel,moment,h,chip,clock} from './view.js';
 import {tabs,remindLink} from './hours.js';
 
@@ -80,9 +80,12 @@ export function exportData(db,month){
  const hours=m=>({hours:m}),vast=r=>r.norm!==null;
  const payRow=r=>{const p=who(r.user);return [p.staffNumber||'',[p.lastName,p.initials].filter(Boolean).join(', '),
   p.firstName||'',vast(r)?'Vast':'Oproep','',hours(r.approved),r.days,hours(r.sick),hours(r.leave)]};
- const fullRow=r=>{const own=saldo(db,r.user);return [who(r.user).staffNumber||'',name(db,r.user),
+ const nextMonth=add(lastDay(month),1).slice(0,7);
+ const fullRow=r=>{
+  const own=saldo(db,r.user,nextMonth,month+'-01');
+  return [who(r.user).staffNumber||'',name(db,r.user),
   vast(r)?'Vast':'Oproep',...[r.approved,r.sick,r.leave,r.special,r.unpaid,r.overtime,
-   r.approved+r.sick+r.leave+r.special].map(hours),
+   r.approved+r.sick+r.leave+r.special+r.closedPaid].map(hours),
   ...(vast(r)?[r.norm,r.diff,own].map(hours):['','',''])]};
  const shifts=db.shifts.filter(s=>s.date.startsWith(month+'-')&&db.hours[s.id]?.status==='approved')
   .sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start))

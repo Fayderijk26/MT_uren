@@ -431,3 +431,6 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - De norm is naar verhouding van het aantal kalenderdagen in dienst, afgerond op minuten.
   Vóór en na het dienstverband ontstaat geen norm. Een handmatig aangepaste norm blijft leidend.
   Wijzigingen mogen afgesloten maanden niet beïnvloeden.
+- Bij afsluiting legt de bedrijfsleider de personeelslijst van de afrekening vast (closedMonths[].staff, alleen ID's).
+  Alle bedragen en uren blijven berekend. De export toont het saldo tot en met de gekozen maand.
+  Een latere deactivering wijzigt de afrekening niet. Uren bijhouden uitzetten mag geen ingediende uren verbergen.
