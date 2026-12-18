@@ -48,8 +48,8 @@ export function affected(db,r){
  return db.shifts.filter(s=>s.user===r.user&&s.date>=r.date&&s.date<=r.through
   &&freeWindows(r,s.date).some(w=>intersects(s,w)));
 }
-const isLead=(db,user)=>db.people.some(p=>p.id===user&&p.role==='lead');
-export const leads = (db,day) => db.shifts.filter(s=>!s.deadline&&!s.sick&&s.date===day&&isLead(db,s.user))
+const isLead=(db,user)=>db.people.some(p=>p.id===user&&p.role==='lead'&&p.active!==false);
+export const leads = (db,day) => db.shifts.filter(s=>!s.unplanned&&!s.deadline&&!s.sick&&s.date===day&&isLead(db,s.user))
  .map(s=>s.user);
 // Beoordelen: bedrijfsleider altijd; leiding op een dag dat zij dagleiding is, ook de eigen uren.
 // Afgesloten maand: daarin kan niemand nog iets met uren.
@@ -1223,6 +1223,7 @@ export function apply(previous,actorId,op,p){
  const db=structuredClone(previous);
  const actor=db.people.find(person=>person.id===actorId);
  check(actor,'Onbekend profiel.');
+ check(actor.active!==false,'Dit profiel is inactief.');
  for(const field of ['start','end','deadline']){
   if(p[field])check(/^([01]\d|2[0-3]):(00|15|30|45)$/.test(p[field]),'Kies tijden per kwartier.');
  }

@@ -3,7 +3,7 @@ import {calendarPage} from './calendar.js';
 import {ic} from '../ui.js';
 import {weekPage} from './week.js';
 import {needsQuestion,ruleFor,today,add,apply,minutes,badges,pauseFor,pauseQuestion,dayTimes,
- weekTimes,needsInstead} from './model.js';
+ weekTimes,needsInstead,activePeople} from './model.js';
 import {h,button,clock,duration,badge,roleNames,areaChoice,name} from './view.js';
 import {todayPage} from './today.js';
 import {peoplePage,rosterTabs} from './people.js';
@@ -64,7 +64,14 @@ function tabBar(actor,nav,page){
 }
 function render(){
  db=read();
- const actor=db.people.find(p=>p.id===actorId);
+ const actor=activePeople(db).find(p=>p.id===actorId);
+ if(!actor){
+  if(modal.open)modal.close();
+  returnRequest=null;
+  document.querySelector('#app').innerHTML='<main class="shell"><p>Dit profiel is niet meer actief.</p>'
+   +profilePicker()+'</main>';
+  return;
+ }
  const nav=['today',actor.role==='employee'?'mine':'team','hours','availability'];
  const page=view.page;
  const admin=actor.role==='admin',staff=actor.role!=='employee';
@@ -84,8 +91,9 @@ function render(){
 function profilePicker(){
  const option=p=>'<option value="'+p.id+'" '+(p.id===actorId?'selected':'')+'>'+name(db,p.id)+' · '+roleNames[p.role]
   +'</option>';
- const people=db.people.filter(p=>p.active!==false||p.id===actorId);
- return '<label>Demoprofiel <select id="profile">'+people.map(option).join('')+'</select></label>';
+ const people=activePeople(db);
+ const choose=people.some(p=>p.id===actorId)?'':'<option disabled selected>Kies een profiel</option>';
+ return '<label>Demoprofiel <select id="profile">'+choose+people.map(option).join('')+'</select></label>';
 }
 function open(title,content){
  modal.innerHTML='<div class="modalhead"><h2>'+h(title)+'</h2>'+button('Sluiten','close')+'</div>'+content;
@@ -103,6 +111,7 @@ const afterOpen={entry:showNet,inspect:showNet,unplanned:showNet,leave:fillAvail
 // Een knop met data-act: een venster openen (dialogs.js), of iets in de schil doen.
 function show(action,id){
  db=read();
+ if(!activePeople(db).some(p=>p.id===actorId)){render();return}
  if(dialogs[action]){
   const dialog=dialogs[action](db,db.people.find(p=>p.id===actorId),id);
   if(dialog){open(dialog.title,dialog.body);afterOpen[action]?.(id)}

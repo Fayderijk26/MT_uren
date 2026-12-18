@@ -434,3 +434,6 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - Bij afsluiting legt de bedrijfsleider de personeelslijst van de afrekening vast (closedMonths[].staff, alleen ID's).
   Alle bedragen en uren blijven berekend. De export toont het saldo tot en met de gekozen maand.
   Een latere deactivering wijzigt de afrekening niet. Uren bijhouden uitzetten mag geen ingediende uren verbergen.
+- Inactieve profielen mogen geen acties meer uitvoeren, ook niet via een open sessie.
+  Alleen een geplande, niet-zieke dienst zonder stand-by geeft een leidinggevende dagleiding.
+  De eigen uren van leiding blijven direct goedgekeurd.
