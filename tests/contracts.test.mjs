@@ -96,3 +96,26 @@ test('Eva kan geen contractwijziging plannen na het einde van het dienstverband'
  assert.throws(()=>edit(db,{employedThrough:'2026-12-30',contractFrom:'2027-01-01',contractHours:36}),
   /dienstverband/);
 });
+
+test('De norm tot vandaag rondt pas aan het eind af, ook bij een gebroken maand',t=>{
+ const db=save(december(t),{...newPerson,employedFrom:'2026-12-02'});
+ const id=db.people.at(-1).id;
+ assert.equal(normSoFar(db,id,'2026-12','2026-12-30'),Math.round(6240*29/31));
+ const changed=apply(db,'eva','setNorm',{user:id,month:'2026-12',minutes:3000,reason:'Correctie'});
+ assert.equal(normSoFar(changed,id,'2026-12','2026-12-16'),1500);
+});
+
+test('In een schrikkeljaar telt 29 februari als laatste werkdag mee',t=>{
+ const db=save(december(t),{...newPerson,employedFrom:'2028-02-29',employedThrough:'2028-02-29'});
+ const id=db.people.at(-1).id;
+ assert.equal(row(db,'2028-02',id).norm,Math.round(6240/29));
+ assert.equal(normSoFar(db,id,'2028-02','2028-02-28'),0);
+});
+
+test('Een even lang dienstverband mag binnen een afgesloten maand niet verschuiven',t=>{
+ const base=save(december(t),{...newPerson,employedFrom:'2026-12-05',employedThrough:'2026-12-12'});
+ t.mock.timers.setTime(Date.parse('2027-01-03T12:00Z'));
+ const db=apply(base,'eva','closeMonth',{month:'2026-12',confirm:true});
+ assert.throws(()=>save(db,{...db.people.at(-1),employedFrom:'2026-12-06',employedThrough:'2026-12-13'}),
+  /afgesloten/);
+});

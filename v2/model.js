@@ -214,13 +214,15 @@ export function warnings(db,s){
 }
 export const net = e => minutes(e.end)-minutes(e.start)-e.pause;
 // Maandnorm: contracturen per week × 52 ÷ 12, tenzij de bedrijfsleider hem voor die maand heeft overschreven.
-export function normMinutes(db,user,month){
- const override=db.normOverrides.find(n=>n.user===user&&n.month===month);
- if(override)return override.minutes;
+export function normMinutes(db,user,month,through=lastDay(month)){
  const person=db.people.find(p=>p.id===user);
  if(!person)return 0;
+ const days=employmentDays(person,month,through);
+ if(!days)return 0;
+ const override=db.normOverrides.find(n=>n.user===user&&n.month===month);
+ if(override)return Math.round(override.minutes*days/employmentDays(person,month));
  const hours=contractAt(person,month+'-01').contractHours;
- return Math.round(hours*60*52/12*employmentDays(person,month)/Number(lastDay(month).slice(8)));
+ return Math.round(hours*60*52/12*days/Number(lastDay(month).slice(8)));
 }
 // Aangepaste dagen (ronde 12): {date, status:'closed'|'hours', open, close, paid, by, at} in db.days.
 export const dayInfo=(db,date)=>db.days.find(d=>d.date===date);
@@ -383,12 +385,7 @@ export function toiletList(db,date){
 // Norm tot nu toe: in de lopende maand de maandnorm naar rato van de kalenderdagen tot en met vandaag.
 // Een voorbije maand: de hele norm; een maand die nog moet komen: 0.
 export function normSoFar(db,user,month,day=today()){
- const full=normMinutes(db,user,month),end=lastDay(month);
- if(day>=end)return full;
- if(day<month+'-01')return 0;
- const person=db.people.find(p=>p.id===user);
- const days=employmentDays(person,month);
- return days?Math.round(full*employmentDays(person,month,day)/days):0;
+ return normMinutes(db,user,month,day);
 }
 // Pauzeregel (SPEC 9c), van begin tot eind: tot en met 3 uur geen pauze, daarboven 15 minuten, vanaf 6 uur 30.
 export const pauseFor=gross=>gross>=360?30:gross>180?15:0;
@@ -999,9 +996,9 @@ function employmentDates(db,old,p){
  check(!employedThrough||employedFrom<=employedThrough,'Controleer de datums van het dienstverband.');
  const dates={employedFrom,employedThrough};
  for(const {month} of db.closedMonths){
-  const before=old?employmentDays(old,month):0;
-  check(before===employmentDays(dates,month)&&(!before||employed(old,month+'-01')===employed(dates,month+'-01')),
-   'Deze wijziging raakt een afgesloten maand.');
+  for(let day=month+'-01';day<=lastDay(month);day=add(day,1)){
+   check(Boolean(old&&employed(old,day))===employed(dates,day),'Deze wijziging raakt een afgesloten maand.');
+  }
  }
  if(old){
   const rows=db.shifts.concat(db.drafts,db.offers.map(o=>o.row));
