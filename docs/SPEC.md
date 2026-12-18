@@ -441,3 +441,14 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
   controleert de app opnieuw of de dag open en de maand nog niet afgesloten is.
   Beschikbaarheid vanaf 00:00 blijft bij opnieuw openen behouden.
 - In het medewerkersoverzicht ziet de bedrijfsleider de huidige contracturen en toekomstige wijzigingen met ingangsdatum.
+
+### Voorbereiding gedeelde versie
+
+De server controleert het sessietoken bij Supabase Auth. Alleen één actief profiel met het bijbehorende
+bevestigde e-mailadres geeft toegang. Het veld email uit ronde 8 wordt alleen in de gedeelde versie gebruikt.
+De rol komt uit de app. De bedrijfsleider ontvangt de volledige administratie. Medewerkers krijgen hun eigen
+gegevens en algemene kalenderinformatie. Leiding krijgt ook het teamrooster en de te beoordelen uren op
+eigen leidingdagen. De demo blijft lokaal. Er is nog geen live koppeling of keuze van database-indeling.
+Het opslaan controleert de versie van het geopende scherm. Bij een conflict vernieuwt de gebruiker
+eerst de pagina. De echte opslag moet vergelijken en schrijven in één transactie.
+Zie server/session.js en tests/server.test.mjs voor de proef met twee gelijktijdige acties.

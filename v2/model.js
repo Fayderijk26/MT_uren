@@ -1249,3 +1249,56 @@ export function apply(previous,actorId,op,p){
  validate(db);
  return db;
 }
+
+// Gedeelde versie. De server levert het door de aanmelddienst bevestigde adres.
+export function accountFor(db,email){
+ const key=typeof email==='string'&&email.trim().toLowerCase();
+ const found=db.people.filter(p=>key&&p.email?.trim().toLowerCase()===key);
+ check(found.length===1&&found[0].active!==false,'Geen toegang.');
+ return found[0];
+}
+
+function teamMember(db,p,actor){
+ if(p.id===actor.id){
+  const {email,...own}=p;
+  return own;
+ }
+ const {id,role,active,areas,parties,phone,tracksHours}=p;
+ return {id,name:displayName(db,id),role,active,areas,parties,phone,tracksHours};
+}
+
+function teamShift(s,actor){
+ if(!s.sick||s.user===actor.id)return s;
+ const {by,at}=s.sick;
+ return {...s,sick:{by,at}};
+}
+
+function visibleHours(db,actor,shifts){
+ const hours={};
+ for(const s of shifts){
+  const entry=db.hours[s.id];
+  if(entry&&(s.user===actor.id||mayReview(db,actor,s)))hours[s.id]=entry;
+ }
+ return hours;
+}
+
+// Gebruik de volledige database voor apply. Deze selectie is alleen bedoeld voor weergave.
+export function viewFor(db,actor){
+ check(actor.active!==false,'Geen toegang.');
+ if(actor.role==='admin')return db;
+ const lead=actor.role==='lead',own=row=>row.user===actor.id;
+ const people=db.people.filter(p=>lead||p.id===actor.id).map(p=>teamMember(db,p,actor));
+ const shifts=db.shifts.filter(s=>own(s)||lead&&!s.unplanned||mayReview(db,actor,s))
+  .map(s=>teamShift(s,actor));
+ const weeklies=db.weeklies.map(w=>({...w,
+  reads:Object.hasOwn(w.reads,actor.id)?{[actor.id]:w.reads[actor.id]}:{}}));
+ return {
+  people,shifts,hours:visibleHours(db,actor,shifts),weeklies,
+  drafts:[],offers:db.offers.filter(o=>own(o.row)),updates:db.updates.filter(own),
+  rules:db.rules.filter(own),extra:db.extra.filter(own),requests:db.requests.filter(own),
+  normOverrides:db.normOverrides.filter(own),leaveCorrections:db.leaveCorrections.filter(own),
+  saldoCorrections:db.saldoCorrections.filter(own),monthReopens:[],
+  closedMonths:db.closedMonths.map(({month,staff})=>({month,staff:staff?.filter(id=>id===actor.id)})),
+  days:db.days,periods:db.periods,parties:db.parties,published:db.published
+ };
+}
