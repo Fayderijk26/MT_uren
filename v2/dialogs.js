@@ -355,6 +355,12 @@ function person(db,actor,id){
  const p=db.people.find(x=>x.id===id)||{name:'',role:'employee',contract:'vast',contractHours:'',phone:''};
  const body=field('Naam','name','text',p.name,'required')
   +select('Rol','role',Object.entries(roleNames),p.role)
+  +field('In dienst vanaf','employedFrom','date',p.employedFrom||(id?'':today()),id?'':'required')
+  +field('Laatste dag in dienst (optioneel)','employedThrough','date',p.employedThrough||'')
+  +(id?'<p class="hint"><b>Let op!</b> Een contractwijziging gaat in op de eerste dag van de maand. '
+   +'Controleer de ingangsdatum, ook als je uren bijhouden wijzigt.</p>'
+   +field('Contractwijziging vanaf','contractFrom','date',
+    [p.contractFrom||'',today().slice(0,7)+'-01'].sort().at(-1),'required'):'')
   +select('Contract','contract',[['vast','Vast (met maandnorm)'],['uren','Oproep (betaald per gewerkt uur)']],p.contract)
   +select('Uren bijhouden','tracksHours',[['yes','Ja'],['no','Nee (niet per uur betaald)']],
    p.tracksHours===false?'no':'yes')

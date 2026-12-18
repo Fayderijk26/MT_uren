@@ -77,7 +77,7 @@ export function monthPage(db,actor,view){
 // {date}/{clock}; excel/roster.js maakt er een Excel-bestand van.
 export function exportData(db,month){
  const rows=monthSummary(db,month),who=id=>db.people.find(p=>p.id===id);
- const hours=m=>({hours:m}),vast=r=>who(r.user).contract==='vast';
+ const hours=m=>({hours:m}),vast=r=>r.norm!==null;
  const payRow=r=>{const p=who(r.user);return [p.staffNumber||'',[p.lastName,p.initials].filter(Boolean).join(', '),
   p.firstName||'',vast(r)?'Vast':'Oproep','',hours(r.approved),r.days,hours(r.sick),hours(r.leave)]};
  const fullRow=r=>{const own=saldo(db,r.user);return [who(r.user).staffNumber||'',name(db,r.user),

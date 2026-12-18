@@ -420,3 +420,14 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - **Aanpassen vragen:** de leiding vraagt de medewerker de uren te corrigeren.
 - **Voorstel:** een vraag aan een medewerker of zij ook (op andere tijden) wil werken.
 - **Ongeplande dienst:** een dienst die niet in het rooster stond maar wel is gewerkt.
+
+## 8. Contracten en maandafsluiting (18 december 2026)
+
+- Een medewerker krijgt employedFrom en employedThrough (laatste dag in dienst, inclusief).
+  Bij toevoegen is de start standaard vandaag. Bij oude profielen blijft een onbekende datum leeg.
+- De laatst ingevoerde contractvoorwaarden gaan in op contractFrom. contractHistory bevat per eerdere
+  periode de ingangsdatum, het contract, de weekuren en de keuze om uren bij te houden.
+  Een wijziging gaat per eerste van de maand in. De bedrijfsleider ziet hierover een waarschuwing.
+- De norm is naar verhouding van het aantal kalenderdagen in dienst, afgerond op minuten.
+  Vóór en na het dienstverband ontstaat geen norm. Een handmatig aangepaste norm blijft leidend.
+  Wijzigingen mogen afgesloten maanden niet beïnvloeden.
