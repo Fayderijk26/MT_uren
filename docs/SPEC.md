@@ -155,6 +155,7 @@ Eén ronde is één pull request (of een paar kleine). Na elke ronde probeert de
   - **Ziekte:** alleen dát iemand ziek is, nooit waarom (ziek melden heeft bewust geen reden). Bij het tekstvak van vrij vragen komt: "Vermeld geen medische informatie."
   - **Bewaartermijn:** gegevens ouder dan de afgesproken termijn worden verwijderd (voorstel: 2 jaar na het afsluiten van de maand). De maandexport is het archief van het bedrijf voor de loonadministratie (7 jaar). *Te vragen aan het bedrijf.*
 - **Tot dit klaar is, mogen er geen echte medewerkersgegevens in de app.**
+- **Uitgewerkt voorstel (9 december, nog niet besloten):** `docs/plan-ronde8.md`. Opslag als één document met logboek, back-up als versleuteld zip-bestand met maandkopie per mail, hersteltest, geen spreadsheet, GitHub-organisatie van het bedrijf en eigen domein. Na akkoord gaan de besluiten hierheen.
 
 **Ronde 9: ziek en verlof** (9a en 9b voorlopig gebouwd; na het gesprek van 24 november volgen 9c t/m 9h)
 Kan vóór ronde 8 gebouwd worden: het zijn regels in `model.js`, dus het werkt ook in de demo. De keuzes hieronder zijn **voorlopig** (besluit eigenaar 23 november: eerst de werking, daarna definitief na overleg). Zie de lijst "Te overleggen met het bedrijf" onderaan.
@@ -412,6 +413,12 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - Nieuw: een lijst `periods` met `{id, from, through, kind: 'vakantie'|'feestdag'|'studiedag', name, by, at}`. Niet beschikbaar en een deel van de dag gaan met de bestaande extra beschikbaarheid (`db.extra`, met `off` of tijden); in een vakantie is dat bij een oproepkracht nooit een aanvraag.
 - Geen open vragen meer (besluiten eigenaar 3 december).
 
+**Misschien ooit: kleine ronde** (uit de analyse van 3 december; besluit eigenaar 9 december: nu niet bouwen)
+- Een vrij-aanvraag die nog niet beslist is, zelf **intrekken**.
+- "Niet beschikbaar" en extra beschikbaarheid **weghalen** (terug naar "niets opgegeven").
+- De periode in het rooster **"Schoolvakantie"** noemen, zodat "Vakantiedagen" altijd je eigen verlof is.
+- Een **gevulde demo** met feestjes, vakanties en vinkjes, voor wie gaat testen.
+
 **Notities "Extra"** (24 november, nog uit te werken met de eigenaar): 2 feestjes per kwartier binnen; etenstijden automatisch maken; planning medewerkers maken; welk pakket en pakketten voor volwassenen; lasergametijden; apen verwen(?). *Wat hiermee bedoeld wordt: navragen (hoofdstuk 5).*
 
 ## 7. Woordenlijst
@@ -420,3 +427,39 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - **Aanpassen vragen:** de leiding vraagt de medewerker de uren te corrigeren.
 - **Voorstel:** een vraag aan een medewerker of zij ook (op andere tijden) wil werken.
 - **Ongeplande dienst:** een dienst die niet in het rooster stond maar wel is gewerkt.
+
+## 8. Contracten en maandafsluiting (18 december 2026)
+
+- Een medewerker krijgt employedFrom en employedThrough (laatste dag in dienst, inclusief).
+  Bij toevoegen is de start standaard vandaag. Bij oude profielen blijft een onbekende datum leeg.
+- De laatst ingevoerde contractvoorwaarden gaan in op contractFrom. contractHistory bevat per eerdere
+  periode de ingangsdatum, het contract, de weekuren en de keuze om uren bij te houden.
+  Een wijziging gaat per eerste van de maand in. De bedrijfsleider ziet hierover een waarschuwing.
+- De norm is naar verhouding van het aantal kalenderdagen in dienst, afgerond op minuten.
+  Vóór en na het dienstverband ontstaat geen norm. Een handmatig aangepaste norm blijft leidend.
+  Wijzigingen mogen afgesloten maanden niet beïnvloeden.
+- Bij afsluiting legt de bedrijfsleider de personeelslijst van de afrekening vast (closedMonths[].staff, alleen ID's).
+  Alle bedragen en uren blijven berekend. De export toont het saldo tot en met de gekozen maand.
+  Een latere deactivering wijzigt de afrekening niet. Uren bijhouden uitzetten mag geen ingediende uren verbergen.
+- Inactieve profielen mogen geen acties meer uitvoeren, ook niet via een open sessie.
+  Alleen een geplande, niet-zieke dienst zonder stand-by geeft een leidinggevende dagleiding.
+  De eigen uren van leiding blijven direct goedgekeurd.
+- Dichte dagen worden ook overgeslagen bij automatisch plannen. Bij accepteren en publiceren
+  controleert de app opnieuw of de dag open en de maand nog niet afgesloten is.
+  Beschikbaarheid vanaf 00:00 blijft bij opnieuw openen behouden.
+- In het medewerkersoverzicht ziet de bedrijfsleider de huidige contracturen en toekomstige wijzigingen met ingangsdatum.
+- Besluiten eigenaar 18 december: een contractwijziging gaat standaard in op de eerste van **volgende** maand.
+  De vraag naar de ingangsdatum verschijnt pas als contract, contracturen of uren bijhouden verandert.
+  Het saldo plus- en minuren blijft zichtbaar na een overstap naar oproep of zonder uren.
+  Een melding over een dichte dag noemt de dag en de medewerker.
+
+### Voorbereiding gedeelde versie
+
+De server controleert het sessietoken bij Supabase Auth. Alleen één actief profiel met het bijbehorende
+bevestigde e-mailadres geeft toegang. Het veld email uit ronde 8 wordt alleen in de gedeelde versie gebruikt.
+De rol komt uit de app. De bedrijfsleider ontvangt de volledige administratie. Medewerkers krijgen hun eigen
+gegevens en algemene kalenderinformatie. Leiding krijgt ook het teamrooster en de te beoordelen uren op
+eigen leidingdagen. De demo blijft lokaal. Er is nog geen live koppeling of keuze van database-indeling.
+Het opslaan controleert de versie van het geopende scherm. Bij een conflict vernieuwt de gebruiker
+eerst de pagina. De echte opslag moet vergelijken en schrijven in één transactie.
+Zie server/session.js en tests/server.test.mjs voor de proef met twee gelijktijdige acties.

@@ -4,7 +4,7 @@ import {weeklyConflicts,needsQuestion,today,add,available,affected,remaining,TIM
  asPlanned,activePeople,futureShifts,AREAS,absentMinutes,tracksHours,fallbackShift,sickable,pauseFor,
  minutes,dayOf,mayEnter,missing,saldo,vacationLeft,leaveDays,dayTimes,dayInfo,closedPeople,ruleFor,weekday,
  weekTimes,weeklyFor,publishBlockers,holidayFor,holidayDeadline,holidayOffLeft,HOLIDAY_FULL,PERIOD_KINDS,
- freeWindows,partiesOn,partyStaff} from './model.js';
+ freeWindows,partiesOn,partyStaff,nextContractDate} from './model.js';
 import {askText,reasonText,isExtra} from './offers.js';
 import {weeklyCard,weeklyTitle} from './weekly.js';
 import {h,button,form,field,pauseField,select,times,clock,dateLabel,name,weekNames,requestName,approvalText,
@@ -355,12 +355,18 @@ function person(db,actor,id){
  const p=db.people.find(x=>x.id===id)||{name:'',role:'employee',contract:'vast',contractHours:'',phone:''};
  const body=field('Naam','name','text',p.name,'required')
   +select('Rol','role',Object.entries(roleNames),p.role)
+  +field('In dienst vanaf','employedFrom','date',p.employedFrom||(id?'':today()),id?'':'required')
+  +field('Laatste dag in dienst (optioneel)','employedThrough','date',p.employedThrough||'')
   +select('Contract','contract',[['vast','Vast (met maandnorm)'],['uren','Oproep (betaald per gewerkt uur)']],p.contract)
   +select('Uren bijhouden','tracksHours',[['yes','Ja'],['no','Nee (niet per uur betaald)']],
    p.tracksHours===false?'no':'yes')
   +'<p class="hint">Bij nee: wel in het rooster en alle rechten van de rol, maar geen uren en niet in het'
   +' maandoverzicht.</p>'
   +field('Contracturen per week','contractHours','number',p.contractHours,'required min="0" max="40" step="0.5"')
+  // Alleen zichtbaar zodra contract, uren bijhouden of contracturen verandert (app.js).
+  +(id?'<div id="contractdate" hidden><p class="hint"><b>Let op!</b> Een contractwijziging gaat in op de eerste'
+   +' dag van de maand. Controleer de ingangsdatum, ook als je uren bijhouden wijzigt.</p>'
+   +field('Contractwijziging vanaf','contractFrom','date',nextContractDate(p))+'</div>':'')
   +field('Telefoonnummer (niet verplicht)','phone','tel',p.phone||'','inputmode="tel"')
   +'<p class="hint">Alleen leiding en bedrijfsleider zien het nummer. Het wordt gebruikt voor Herinner.</p>'
   +areaBoxes(p.areas||['Vloer'])

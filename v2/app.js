@@ -3,7 +3,7 @@ import {calendarPage} from './calendar.js';
 import {ic} from '../ui.js';
 import {weekPage} from './week.js';
 import {needsQuestion,ruleFor,today,add,apply,minutes,badges,pauseFor,pauseQuestion,dayTimes,
- weekTimes,needsInstead} from './model.js';
+ weekTimes,needsInstead,activePeople} from './model.js';
 import {h,button,clock,duration,badge,roleNames,areaChoice,name} from './view.js';
 import {todayPage} from './today.js';
 import {peoplePage,rosterTabs} from './people.js';
@@ -18,7 +18,6 @@ if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(pilotRoste
 const read=()=>{
  const stored=localStorage.getItem(key),data=JSON.parse(stored);
  for(const r of [...data.rules,...data.extra]){
-  if(r.start==='00:00')r.start='08:30';
   if(r.end==='23:59')r.end='18:00';
  }
  migratePilot(data);
@@ -64,7 +63,14 @@ function tabBar(actor,nav,page){
 }
 function render(){
  db=read();
- const actor=db.people.find(p=>p.id===actorId);
+ const actor=activePeople(db).find(p=>p.id===actorId);
+ if(!actor){
+  if(modal.open)modal.close();
+  returnRequest=null;
+  document.querySelector('#app').innerHTML='<main class="shell"><p>Dit profiel is niet meer actief.</p>'
+   +profilePicker()+'</main>';
+  return;
+ }
  const nav=['today',actor.role==='employee'?'mine':'team','hours','availability'];
  const page=view.page;
  const admin=actor.role==='admin',staff=actor.role!=='employee';
@@ -84,8 +90,9 @@ function render(){
 function profilePicker(){
  const option=p=>'<option value="'+p.id+'" '+(p.id===actorId?'selected':'')+'>'+name(db,p.id)+' · '+roleNames[p.role]
   +'</option>';
- const people=db.people.filter(p=>p.active!==false||p.id===actorId);
- return '<label>Demoprofiel <select id="profile">'+people.map(option).join('')+'</select></label>';
+ const people=activePeople(db);
+ const choose=people.some(p=>p.id===actorId)?'':'<option disabled selected>Kies een profiel</option>';
+ return '<label>Demoprofiel <select id="profile">'+choose+people.map(option).join('')+'</select></label>';
 }
 function open(title,content){
  modal.innerHTML='<div class="modalhead"><h2>'+h(title)+'</h2>'+button('Sluiten','close')+'</div>'+content;
@@ -98,11 +105,20 @@ function fillDraft(id){
  if(db.shifts.some(s=>s.id===id))modal.querySelector('[name=user]').disabled=true;
  suggestWindow(!db.drafts.some(s=>s.id===id)&&!db.shifts.some(s=>s.id===id));
 }
+// Medewerker wijzigen: de ingangsdatum pas tonen als contract, uren bijhouden of contracturen verandert.
+function fillPerson(){
+ const box=modal.querySelector('#contractdate');if(!box)return;
+ const f=box.closest('form'),names=['contract','tracksHours','contractHours'];
+ const start=names.map(n=>f.elements[n].value);
+ const toggle=()=>{box.hidden=names.every((n,i)=>f.elements[n].value===start[i])};
+ for(const n of names)f.elements[n].addEventListener('input',toggle);
+}
 const afterOpen={entry:showNet,inspect:showNet,unplanned:showNet,leave:fillAvailability,weekly:fillAvailability,
- extra:fillAvailability,draft:fillDraft,newDraft:fillDraft};
+ extra:fillAvailability,draft:fillDraft,newDraft:fillDraft,person:fillPerson};
 // Een knop met data-act: een venster openen (dialogs.js), of iets in de schil doen.
 function show(action,id){
  db=read();
+ if(!activePeople(db).some(p=>p.id===actorId)){render();return}
  if(dialogs[action]){
   const dialog=dialogs[action](db,db.people.find(p=>p.id===actorId),id);
   if(dialog){open(dialog.title,dialog.body);afterOpen[action]?.(id)}

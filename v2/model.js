@@ -22,6 +22,8 @@ export function interval(row){
 // holiday: in een vakantie geldt voor een oproepkracht niet de vaste beschikbaarheid maar de hele dag (ronde 18).
 // Met holiday=false: alleen de vaste beschikbaarheid (voor "is dit een vaste werkdag?").
 export function ruleFor(db,s,holiday=true){
+  const person=db.people.find(p=>p.id===s.user);
+  if(person&&!employed(person,s.date))return;
   const exact=db.extra.find(r=>r.user===s.user&&r.date===s.date);
   const weekly=db.rules.filter(r=>r.user===s.user&&r.weekday===weekday(s.date)&&r.date<=s.date)
    .sort((a,b)=>b.date.localeCompare(a.date))[0];
@@ -46,8 +48,9 @@ export function affected(db,r){
  return db.shifts.filter(s=>s.user===r.user&&s.date>=r.date&&s.date<=r.through
   &&freeWindows(r,s.date).some(w=>intersects(s,w)));
 }
-const isLead=(db,user)=>db.people.some(p=>p.id===user&&p.role==='lead');
-export const leads = (db,day) => db.shifts.filter(s=>!s.deadline&&!s.sick&&s.date===day&&isLead(db,s.user))
+const isLead=(db,user)=>db.people.some(p=>p.id===user&&p.role==='lead'&&p.active!==false);
+export const leads = (db,day) => db.shifts
+ .filter(s=>!s.unplanned&&!s.deadline&&!s.sick&&s.date===day&&isLead(db,s.user))
  .map(s=>s.user);
 // Beoordelen: bedrijfsleider altijd; leiding op een dag dat zij dagleiding is, ook de eigen uren.
 // Afgesloten maand: daarin kan niemand nog iets met uren.
@@ -83,7 +86,23 @@ function areaFor(db,user,area){
 const isActive=(db,user)=>db.people.find(p=>p.id===user)?.active!==false;
 // Uren bijhouden (SPEC ronde 10): standaard ja. Bij nee wel in het rooster en alle rechten van de rol,
 // maar geen uren, geen herinneringen, geen ziek melden of vrij vragen en niet in het maandoverzicht.
-export const tracksHours=(db,user)=>db.people.find(p=>p.id===user)?.tracksHours!==false;
+export function contractAt(person,date=today()){
+ if(!person?.contractFrom||date>=person.contractFrom)return person;
+ return person.contractHistory.findLast(c=>c.contractFrom<=date);
+}
+export const plannedContracts=person=>[...(person.contractHistory||[]),person]
+ .filter(c=>c.contractFrom>today()&&(!person.employedThrough||c.contractFrom<=person.employedThrough));
+// Standaard gaat een wijziging in op de eerste van volgende maand (besluit eigenaar 18 december).
+export const nextContractDate=person=>[person.contractFrom||'',add(lastDay(today().slice(0,7)),1)].sort().at(-1);
+const employed=(person,date)=>(!person.employedFrom||person.employedFrom<=date)
+ &&(!person.employedThrough||date<=person.employedThrough);
+function checkEmployment(db,user,date){
+ const person=db.people.find(p=>p.id===user);
+ check(person&&employed(person,date),'Deze datum valt buiten het dienstverband.');
+}
+export const tracksHours=(db,user,date=today())=>
+ contractAt(db.people.find(p=>p.id===user),date)?.tracksHours!==false;
+
 const NO_HOURS='Voor jou worden geen uren bijgehouden.';
 // Diensten, concepten en open vragen van iemand vanaf vandaag.
 export const futureShifts=(db,user)=>db.shifts.concat(db.drafts,db.offers.map(o=>o.row))
@@ -93,7 +112,7 @@ export function missing(db,actor,day=today()){
   &&(s.user===actor.id||actor.role==='lead'&&leads(db,s.date).includes(actor.id)));
  const late=s=>Math.round((Date.parse(day)-Date.parse(s.date))/86400000);
  return db.shifts.filter(s=>!s.deadline&&!s.sick&&ended(s,day)&&!db.hours[s.id]&&!closed(db,s.date)&&sees(s)
-  &&tracksHours(db,s.user))
+  &&tracksHours(db,s.user,s.date))
   .sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)).map(s=>({shift:s,late:late(s)}));
 }
 const byDate=(a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start);
@@ -128,7 +147,7 @@ export function fillProblem(db,actor,s){
  return '';
 }
 // Mag deze persoon de uren van deze dienst nu invullen? Voor de vensters; de controle zit in submitHours.
-export const mayEnter=(db,actor,s)=>!!s&&!s.deadline&&!s.sick&&!closed(db,s.date)&&tracksHours(db,s.user)
+export const mayEnter=(db,actor,s)=>!!s&&!s.deadline&&!s.sick&&!closed(db,s.date)&&tracksHours(db,s.user,s.date)
  &&(!db.hours[s.id]||db.hours[s.id].status==='returned')
  &&(s.user===actor.id?s.date<=today()&&(actor.role==='admin'||!monthOver(s.date)):!fillProblem(db,actor,s));
 export function freeWindows(request,date){
@@ -163,7 +182,8 @@ function validate(db){
 }
 function announce(db,s,text){db.updates.push({id:crypto.randomUUID(),user:s.user,date:s.date,text})}
 function submitUnplanned({db,actor,p}){
- check(tracksHours(db,actor.id),NO_HOURS);
+ checkEmployment(db,actor.id,p.date);
+ check(tracksHours(db,actor.id,p.date),NO_HOURS);
  interval(p);check(p.date<=today()&&/^\d{4}-\d{2}-\d{2}$/.test(p.date),'Kies een gewerkte dag.');notClosed(db,p.date);
  check(actor.role==='admin'||!monthOver(p.date),OVER);
   const id=crypto.randomUUID();
@@ -196,18 +216,23 @@ export function warnings(db,s){
 }
 export const net = e => minutes(e.end)-minutes(e.start)-e.pause;
 // Maandnorm: contracturen per week × 52 ÷ 12, tenzij de bedrijfsleider hem voor die maand heeft overschreven.
-export function normMinutes(db,user,month){
- const override=db.normOverrides.find(n=>n.user===user&&n.month===month);
- if(override)return override.minutes;
+export function normMinutes(db,user,month,through=lastDay(month)){
  const person=db.people.find(p=>p.id===user);
- return Math.round((person?.contractHours||0)*60*52/12);
+ if(!person)return 0;
+ const days=employmentDays(person,month,through);
+ if(!days)return 0;
+ const override=db.normOverrides.find(n=>n.user===user&&n.month===month);
+ if(override)return Math.round(override.minutes*days/employmentDays(person,month));
+ const hours=contractAt(person,month+'-01').contractHours||0;
+ return Math.round(hours*60*52/12*days/Number(lastDay(month).slice(8)));
 }
 // Aangepaste dagen (ronde 12): {date, status:'closed'|'hours', open, close, paid, by, at} in db.days.
 export const dayInfo=(db,date)=>db.days.find(d=>d.date===date);
 export const closedDay=(db,date)=>dayInfo(db,date)?.status==='closed';
 export const dayTimes=date=>weekTimes(weekday(date));
 // Wie heeft op die dag normaal een vaste werkdag (vast contract, uren bijhouden, actief)?
-export const closedPeople=(db,date)=>db.people.filter(p=>p.contract==='vast'&&p.active!==false&&tracksHours(db,p.id)
+export const closedPeople=(db,date)=>db.people.filter(p=>contractAt(p,date).contract==='vast'
+ &&p.active!==false&&tracksHours(db,p.id,date)
  &&ruleDay(db,p.id,date)).map(p=>p.id);
 // Dag instellen: normaal, aangepaste openingstijden of dicht. Bij dicht kiest de bedrijfsleider of de mensen die er
 // normaal werken worden doorbetaald (8 uur) of dat het min-uren zijn. Een dag met diensten kan niet dicht.
@@ -233,8 +258,9 @@ function setDay({db,admin,actor,p}){
 export const PERIOD_KINDS={vakantie:'Vakantie',feestdag:'Feestdag',studiedag:'Studiedag'};
 export const periodsOn=(db,date)=>(db.periods||[]).filter(x=>x.from<=date&&x.through>=date);
 export const holidayOn=(db,date)=>periodsOn(db,date).find(x=>x.kind==='vakantie');
-const isOncall=(db,user)=>db.people.some(p=>p.id===user&&p.contract==='uren'&&p.active!==false);
-export const holidayFor=(db,user,date)=>isOncall(db,user)?holidayOn(db,date):undefined;
+const isOncall=(db,user,date)=>db.people.some(p=>p.id===user&&p.active!==false&&employed(p,date)
+ &&contractAt(p,date).contract==='uren');
+export const holidayFor=(db,user,date)=>isOncall(db,user,date)?holidayOn(db,date):undefined;
 // Niet beschikbaar doorgeven kan tot 3 weken voor de vakantie begint; per week maximaal 3 hele dagen.
 export const holidayDeadline=v=>add(v.from,-21);
 export const HOLIDAY_OFF_MAX=3;
@@ -274,7 +300,7 @@ function setPeriod({db,admin,actor,p}){
 export function holidayNotices(db,user,day=today()){
  const p=db.people.find(x=>x.id===user);
  if(!p||p.role==='admin'||p.active===false)return [];
- const oncall=p.contract==='uren';
+ const oncall=contractAt(p,day).contract==='uren';
  return (db.periods||[]).filter(v=>v.kind==='vakantie'&&(oncall?day>=add(v.from,-28)&&day<=holidayDeadline(v)
   :day>=add(v.from,-30)&&day<v.from)).map(v=>{
   const free=[];
@@ -286,10 +312,11 @@ export function holidayNotices(db,user,day=today()){
 // Overzicht voor de bedrijfsleider: per vakantiedag wie van de oproepkrachten beschikbaar is (met tijden),
 // wie niet kan, wie vrij heeft en wie al is ingepland. silent: nog niets opgegeven in de hele vakantie.
 export function holidayOverview(db,v,dates){
- const people=activePeople(db).filter(p=>p.contract==='uren');
+ const people=activePeople(db).filter(p=>dates.some(d=>d>=v.from&&d<=v.through&&isOncall(db,p.id,d)));
  const days=dates.filter(d=>d>=v.from&&d<=v.through).map(date=>{
   const row={date,available:[],off:[],free:[],planned:[]};
   for(const p of people){
+   if(!isOncall(db,p.id,date))continue;
    const s={user:p.id,date},rule=ruleFor(db,s);
    if(db.shifts.concat(db.drafts).some(x=>x.user===p.id&&x.date===date))row.planned.push(p.id);
    else if(db.requests.some(r=>r.kind==='leave'&&r.user===p.id&&r.status!=='rejected'&&freeWindows(r,date).length))
@@ -360,10 +387,7 @@ export function toiletList(db,date){
 // Norm tot nu toe: in de lopende maand de maandnorm naar rato van de kalenderdagen tot en met vandaag.
 // Een voorbije maand: de hele norm; een maand die nog moet komen: 0.
 export function normSoFar(db,user,month,day=today()){
- const full=normMinutes(db,user,month),end=lastDay(month);
- if(day>=end)return full;
- if(day<month+'-01')return 0;
- return Math.round(full*Number(day.slice(8))/Number(end.slice(8)));
+ return normMinutes(db,user,month,day);
 }
 // Pauzeregel (SPEC 9c), van begin tot eind: tot en met 3 uur geen pauze, daarboven 15 minuten, vanaf 6 uur 30.
 export const pauseFor=gross=>gross>=360?30:gross>180?15:0;
@@ -426,7 +450,8 @@ function setVacation({db,actor,admin,p}){
  db.leaveCorrections.push({user:p.user,days:days-now,reason:p.reason.trim(),by:actor.id,at:new Date().toISOString()});
 }
 const PAID_ONLY='Betaald verlof kan alleen bij een vast contract. Kies onbetaald vrij.';
-export const mayPaidLeave=(db,user)=>db.people.find(p=>p.id===user)?.contract==='vast';
+export const mayPaidLeave=(db,user,date=today())=>
+ contractAt(db.people.find(p=>p.id===user),date)?.contract==='vast';
 // Vrij in een maand, per soort, met minutes: hoeveel het telt. Verlof en betaald bijzonder verlof: elke vaste
 // werkdag 8 uur. Niet betaald bijzonder verlof: niets. Andere soorten: de vervallen (delen van) diensten.
 export function leaveItems(db,user,month,type='verlof'){
@@ -442,7 +467,11 @@ export function leaveItems(db,user,month,type='verlof'){
 // (wacht, aanpassen of ontbreekt), norm en verschil.
 export function monthSummary(db,month,day=today()){
  const worked=p=>db.shifts.some(s=>s.user===p.id&&s.date.startsWith(month+'-'));
- return db.people.filter(p=>(p.active!==false||worked(p))&&tracksHours(db,p.id)).map(person=>{
+ const staff=db.closedMonths.find(c=>c.month===month)?.staff;
+ const include=p=>staff?staff.includes(p.id):employmentDays(p,month)
+  &&(p.active!==false||worked(p))&&tracksHours(db,p.id,month+'-01');
+ return db.people.filter(include).map(person=>{
+  const {contract}=contractAt(person,month+'-01');
   const shifts=db.shifts.filter(s=>s.user===person.id&&!s.deadline&&s.date.startsWith(month+'-'))
    .sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
   const status=s=>db.hours[s.id]?.status||(ended(s,day)?'missing':'future');
@@ -450,7 +479,7 @@ export function monthSummary(db,month,day=today()){
   const sick=shifts.filter(sickPaid).reduce((sum,s)=>sum+absentMinutes(s),0);
   const sickWaiting=shifts.filter(sickOpen).reduce((sum,s)=>sum+absentMinutes(s),0);
   // Dichte dagen op een vaste werkdag (ronde 12): doorbetaald telt 8 uur, anders 0.
-  const shut=db.days.filter(d=>d.status==='closed'&&d.date.startsWith(month+'-')&&person.contract==='vast'
+  const shut=db.days.filter(d=>d.status==='closed'&&d.date.startsWith(month+'-')&&contract==='vast'
    &&ruleDay(db,person.id,d.date));
   const closedPaid=shut.filter(d=>d.paid).length*LEAVE_DAY_MINUTES,closedDays=shut.length;
   const waiting=shifts.filter(s=>s.sick?.paid===false),waitShifts=waiting.length;
@@ -463,9 +492,9 @@ export function monthSummary(db,month,day=today()){
   const open=shifts.filter(s=>!s.sick&&['pending','returned','missing'].includes(status(s)))
    .map(s=>({shift:s,status:status(s)}));
   // Alleen een vast contract heeft een norm; een oproepkracht niet. (Oproep heet intern contract 'uren'.)
-  const norm=person.contract==='vast'?normMinutes(db,person.id,month):null;
+  const norm=contract==='vast'?normMinutes(db,person.id,month):null;
   // Verschil (SPEC 9f): alleen bij een vast contract. Gewerkt + ziek (doorbetaald) + verlof, min de norm.
-  const diff=person.contract==='vast'?approved+sick+leave+special+closedPaid-norm:null;
+  const diff=contract==='vast'?approved+sick+leave+special+closedPaid-norm:null;
   return {user:person.id,approved,sick,sickWaiting,sickUnpaid,waitShifts,closedPaid,closedDays,leave,special,
    unpaid,overtime,days,pending,open,norm,diff};
  });
@@ -473,8 +502,11 @@ export function monthSummary(db,month,day=today()){
 // Lopend saldo plus- en minuren (SPEC 9f): de verschillen van de afgesloten maanden plus de correcties van de
 // bedrijfsleider. Een maand telt mee zodra hij is afgesloten. Alleen bij een vast contract.
 // before: alleen maanden en correcties vóór die maand (saldo aan het begin van de maand).
-export function saldo(db,user,before='9999-12'){
- if(db.people.find(p=>p.id===user)?.contract!=='vast'||!tracksHours(db,user))return null;
+// Het saldo blijft ook na een overstap naar oproep of zonder uren (besluit eigenaar 18 december).
+const hadSaldo=(person,date)=>[...(person?.contractHistory||[]),person].some(c=>c&&(c.contractFrom||'')<=date
+ &&c.contract==='vast'&&c.tracksHours!==false);
+export function saldo(db,user,before='9999-12',date=before==='9999-12'?today():before+'-01'){
+ if(!hadSaldo(db.people.find(p=>p.id===user),date))return null;
  const months=db.closedMonths.filter(c=>c.month<before)
   .map(c=>monthSummary(db,c.month).find(r=>r.user===user)?.diff||0);
  const fixes=db.saldoCorrections.filter(c=>c.user===user&&dayOf(c.at).slice(0,7)<before).map(c=>c.minutes);
@@ -505,12 +537,12 @@ function closeMonth({db,actor,p}){
  const sick=db.shifts.filter(s=>s.date.startsWith(p.month+'-')&&sickOpen(s)).map(shift=>({shift}));
  check(!sick.length,'Er zijn nog ziekmeldingen zonder besluit bij: '+who(sick)+'. Kies eerst Doorbetalen of Wachtdag.');
  const lastDayEmpty=today()===lastDay(p.month)?db.shifts.filter(s=>s.date===today()&&!s.deadline&&!s.sick
-  &&!db.hours[s.id]&&tracksHours(db,s.user)).map(shift=>({shift})):[];
+  &&!db.hours[s.id]&&tracksHours(db,s.user,s.date)).map(shift=>({shift})):[];
  check(!lastDayEmpty.length,'Vandaag staan nog mensen ingepland zonder uren: '+who(lastDayEmpty)
   +'. Vul hun uren eerst in.');
  check(!open.length||p.confirm===true,'Niet ingevuld bij: '+who(open)
   +'. Deze diensten tellen niet mee. Bevestig om af te sluiten.');
- db.closedMonths.push({month:p.month,by:actor.id,at:new Date().toISOString()});
+ db.closedMonths.push({month:p.month,staff:rows.map(r=>r.user),by:actor.id,at:new Date().toISOString()});
 }
 // Noodknop: een afgesloten maand weer openen, met reden. Wordt vastgelegd in monthReopens.
 function reopenMonth({db,actor,p}){
@@ -524,7 +556,8 @@ function setNorm({db,actor,p}){
  check(actor.role==='admin','Alleen de bedrijfsleider kan de norm aanpassen.');
  check(db.people.some(x=>x.id===p.user)&&/^\d{4}-(0[1-9]|1[0-2])$/.test(p.month),'Kies een medewerker en een maand.');
  notClosed(db,p.month);
- check(db.people.find(x=>x.id===p.user).contract==='vast','Een oproepkracht heeft geen norm.');
+ const terms=contractAt(db.people.find(x=>x.id===p.user),p.month+'-01');
+ check(terms.contract==='vast','Een oproepkracht heeft geen norm.');
  check(Number.isInteger(p.minutes)&&p.minutes>=0,'Vul een geldige norm in.');
  check(p.reason?.trim(),'Geef een reden voor de aangepaste norm.');
  db.normOverrides=db.normOverrides.filter(n=>!(n.user===p.user&&n.month===p.month));
@@ -534,7 +567,8 @@ function setNorm({db,actor,p}){
 // de bedrijfsleider, na de maand of op de laatste dag; die uren zijn meteen goedgekeurd (SPEC 9e).
 function submitHours({db,actor,p,s}){
  const forOther=s&&s.user!==actor.id;
- check(tracksHours(db,forOther?s.user:actor.id),forOther?'Voor deze persoon worden geen uren bijgehouden.':NO_HOURS);
+ check(tracksHours(db,forOther?s.user:actor.id,s?.date),
+  forOther?'Voor deze persoon worden geen uren bijgehouden.':NO_HOURS);
  check(s&&!s.deadline&&(forOther||s.date<=today()),'Kies een eigen gewerkte dienst.');
  notClosed(db,s.date);
  if(forOther){const problem=fillProblem(db,actor,s);check(!problem,problem)}
@@ -584,7 +618,7 @@ function reopenHours({db,actor,p,s}){
 
 // Oproepkracht vraagt vrij op een vaste dag (ronde 13): eerst de vraag of een andere dag wel kan.
 // In een vakantie geldt de vaste dag niet (ronde 18): dan geen vraag.
-export const needsInstead=(db,user,date,through=date)=>db.people.find(x=>x.id===user)?.contract==='uren'
+export const needsInstead=(db,user,date,through=date)=>isOncall(db,user,date)
  &&fixedDates(db,{user,date,through}).some(d=>!holidayOn(db,d));
 const INSTEAD='Kan je een andere dag toevallig wel werken? Kies ja met de dag(en) of nee.';
 function insteadDays(db,user,p,through){
@@ -602,7 +636,7 @@ function recordAvailability({db,actor,op,p}){
  check(p.date>=today(),'Kies vandaag of later.');
   const start=p.start||'',end=p.end||'';
   if(start||end)interval(p);
-  if(op==='leave')check(tracksHours(db,actor.id),NO_HOURS+' Overleg vrije dagen met de bedrijfsleider.');
+  if(op==='leave')check(tracksHours(db,actor.id,p.date),NO_HOURS+' Overleg vrije dagen met de bedrijfsleider.');
   if(op==='weekly')check(Number.isInteger(+p.weekday)&&+p.weekday>=1&&+p.weekday<=7,'Kies een weekdag.');
   if(op==='extra'){
    check(!db.shifts.some(s=>s.user===actor.id&&s.date===p.date),'Je bent op deze dag al ingepland.');
@@ -627,12 +661,12 @@ function recordAvailability({db,actor,op,p}){
    const type=op==='leave'?p.type||'onbetaald':undefined;
    if(op==='leave'){
     check(LEAVE_TYPES.includes(type),PICK_TYPE);
-    check(type!=='verlof'||mayPaidLeave(db,actor.id),PAID_ONLY);
-    check(type!=='overuren'||mayPaidLeave(db,actor.id),VAST_ONLY);
+    check(type!=='verlof'||mayPaidLeave(db,actor.id,p.date),PAID_ONLY);
+    check(type!=='overuren'||mayPaidLeave(db,actor.id,p.date),VAST_ONLY);
     check(type!=='verlof'||!start,WHOLE);
     if(type==='bijzonder')checkSpecial(p);
     // Vast contract (ronde 13): vrij vragen alleen voor een vaste werkdag; andere dagen: Niet beschikbaar.
-    check(!mayPaidLeave(db,actor.id)||leaveDays(db,{user:actor.id,date:p.date,through})>0,
+    check(!mayPaidLeave(db,actor.id,p.date)||leaveDays(db,{user:actor.id,date:p.date,through})>0,
      'Op deze dag werk je niet vast. Geef Niet beschikbaar op; daar is geen goedkeuring voor nodig.');
     const left=type==='verlof'?vacationLeft(db,actor.id,['approved','pending']):null;
     const want=leaveDays(db,{user:actor.id,date:p.date,through});
@@ -666,6 +700,7 @@ function decideRequest({db,admin,p,r}){
  check(admin&&r?.status==='pending','Alleen de bedrijfsleider kan een open aanvraag beoordelen.');
   if(!p.accept)check(p.reason?.trim(),'Geef een reden voor afwijzing.');
   if(p.accept&&r.kind==='weekly'){
+   check(!db.closedMonths.some(c=>c.month>=r.date.slice(0,7)),'Deze wijziging raakt een afgesloten maand.');
    const conflicts=weeklyConflicts(db,r);
    check(!conflicts.length||p.keep==='yes','Bekijk de bestaande diensten en bevestig dat ze blijven staan.');
    r.retained=conflicts.map(s=>({date:s.date,start:s.start,end:s.end}));
@@ -687,8 +722,8 @@ function decideRequest({db,admin,p,r}){
     r.askedType=r.type||'onbetaald';r.type=p.type;
     if(p.type==='bijzonder')Object.assign(r,{special:p.special,specialReason:specialReason(p)});
    }
-   check(r.type!=='verlof'||mayPaidLeave(db,r.user),PAID_ONLY);
-   check(r.type!=='overuren'||mayPaidLeave(db,r.user),VAST_ONLY);
+   check(r.type!=='verlof'||mayPaidLeave(db,r.user,r.date),PAID_ONLY);
+   check(r.type!=='overuren'||mayPaidLeave(db,r.user,r.date),VAST_ONLY);
    check(r.type!=='verlof'||!r.start,WHOLE);
    // Bijzonder verlof: de bedrijfsleider kiest of het betaald wordt (SPEC 9g, voorlopig).
    if(r.type==='bijzonder'){
@@ -698,7 +733,8 @@ function decideRequest({db,admin,p,r}){
    const left=r.type==='verlof'?vacationLeft(db,r.user):null,cost=r.kind==='leave'?leaveDays(db,r):0;
    check(left===null||cost<=left,displayName(db,r.user)+' heeft nog '+dayWord(left)+'; deze aanvraag is '+cost
     +'. Kies onbetaald vrij of pas het saldo vakantiedagen aan.');
-   check(!closed(db,r.date)&&!closed(db,r.through),'Deze maand is afgesloten.');
+   check(!db.closedMonths.some(c=>c.month>=r.date.slice(0,7)&&c.month<=r.through.slice(0,7)),
+    'Deze maand is afgesloten.');
    r.dropped=[];
    for(const old of affected(db,r)){
     check(!db.hours[old.id],'Bij deze dienst zijn al uren ingediend.');
@@ -729,6 +765,7 @@ export function published(db,date){
 }
 function resolveStandby({db,admin,s,p,op}){
  check(admin&&s?.deadline,'Deze stand-by is al afgehandeld.');
+ notClosed(db,s.date);
  if(op==='release'){
   db.shifts=db.shifts.filter(row=>row.id!==s.id);
   announce(db,s,'Je hoeft niet te werken.');
@@ -740,10 +777,16 @@ function resolveStandby({db,admin,s,p,op}){
   announce(db,s,'Je bent opgeroepen: '+s.start+'–'+s.end);
  }
 }
+function checkPlan(db,row){
+ notClosed(db,row.date);
+ checkEmployment(db,row.user,row.date);
+ check(!closedDay(db,row.date),'Het park is dicht op '+longDate(row.date)+'. Plan '+displayName(db,row.user)
+  +' op een andere dag.');
+ check(isActive(db,row.user),'Deze medewerker is inactief.');
+}
 function saveDraft({db,actor,admin,p,s}){
  check(admin&&db.people.some(x=>x.id===p.user)&&p.date>=today(),'Controleer de medewerker en datum.');interval(p);
-  check(!closedDay(db,p.date),'Het park is dicht op deze dag.');
-  check(isActive(db,p.user),'Deze medewerker is inactief.');
+  checkPlan(db,p);
   check(!s?.sick,'Deze dienst is ziek gemeld. Trek de ziekmelding eerst in.');
   const id=p.id||crypto.randomUUID(), prior=db.drafts.find(d=>d.id===id);
   check(!s||(!db.hours[id]&&s.date===p.date&&s.user===p.user),'Deze dienst kan niet worden gewijzigd.');
@@ -801,7 +844,7 @@ function planFromRules({db,admin,p}){
  for(const person of activePeople(db))for(let i=0;i<7;i++){
   const date=add(week,i),rule=ruleFor(db,{user:person.id,date});
   // Oproepkrachten in een vakantie: iedereen is beschikbaar, de bedrijfsleider plant ze zelf in (ronde 18).
-  if(!rule||rule.off||holidayFor(db,person.id,date))continue;
+  if(!rule||rule.off||closedDay(db,date)||holidayFor(db,person.id,date))continue;
   const row={user:person.id,date,start:rule.start,end:rule.end,area:areaFor(db,person.id)};
   const free=freeRequests(db,row).filter(r=>r.status==='approved').flatMap(r=>freeWindows(r,date));
   rows.push(...free.reduce((parts,w)=>parts.flatMap(part=>remaining(part,w)),[row]));
@@ -878,6 +921,7 @@ function publishDrafts({db,actor,admin,p:input}){
   db.published??=[];
   for(let d=p.date;d<=p.through;d=add(d,1))if(!db.published.includes(d))db.published.push(d);
   for(const {before,accepted,...row} of chosen){
+   checkPlan(db,row);
    const old=db.shifts.find(s=>s.id===row.id);
    check((old?JSON.stringify(old):null)===before&&!db.hours[row.id],
     'De dienst is intussen gewijzigd. Controleer het concept.');
@@ -939,6 +983,54 @@ export function displayName(db,id){
  const same=db.people.some(x=>x!==p&&x.name.toLowerCase()===p.name.toLowerCase());
  return same&&p.lastName?p.name+' '+p.lastName:p.name;
 }
+function checkDate(date){
+ check(/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&add(date,0)===date,
+  'Kies een geldige datum.');
+}
+function employmentDays(person,month,through=lastDay(month)){
+ const start=month+'-01',end=lastDay(month);
+ const first=person.employedFrom>start?person.employedFrom:start;
+ const last=person.employedThrough&&person.employedThrough<end?person.employedThrough:end;
+ const until=through<last?through:last;
+ return Math.max(0,1+(Date.parse(until)-Date.parse(first))/86400000);
+}
+function employmentDates(db,old,p){
+ const employedFrom=p.employedFrom??old?.employedFrom??(old?'':today());
+ const employedThrough=p.employedThrough??old?.employedThrough??'';
+ if(employedFrom)checkDate(employedFrom);
+ if(employedThrough)checkDate(employedThrough);
+ check((old&&!old.employedFrom)||employedFrom,'Vul de datum in dienst in.');
+ check(!employedThrough||employedFrom<=employedThrough,'Controleer de datums van het dienstverband.');
+ const dates={employedFrom,employedThrough};
+ for(const {month} of db.closedMonths){
+  for(let day=month+'-01';day<=lastDay(month);day=add(day,1)){
+   check(Boolean(old&&employed(old,day))===employed(dates,day),'Deze wijziging raakt een afgesloten maand.');
+  }
+ }
+ if(old){
+  const rows=db.shifts.concat(db.drafts,db.offers.map(o=>o.row));
+  check(!rows.some(s=>s.user===old.id&&!employed(dates,s.date)),'Er staan diensten buiten dit dienstverband.');
+ }
+ return dates;
+}
+function contractChange(db,old,p,terms){
+ if(!old||Object.keys(terms).every(k=>(old[k]??true)===terms[k]))return {};
+ const from=p.contractFrom??nextContractDate(old);
+ checkDate(from);
+ const end=p.employedThrough??old.employedThrough;
+ check(!end||from<=end,'Kies een ingangsdatum binnen het dienstverband.');
+ check(from.endsWith('-01'),'Een contractwijziging kan alleen op de eerste dag van de maand ingaan.');
+ check(!db.closedMonths.some(c=>c.month>=from.slice(0,7)),'Deze wijziging raakt een afgesloten maand.');
+ if(!terms.tracksHours){
+  const entered=db.shifts.some(s=>s.user===old.id&&s.date>=from&&(db.hours[s.id]||s.sick));
+  check(!entered,'Er zijn al uren of ziekmeldingen. Kies een latere ingangsdatum.');
+ }
+ const {contract,contractHours,tracksHours=true,contractFrom='',contractHistory=[]}=old;
+ check(from>=contractFrom,'Kies de laatste ingangsdatum of een latere maand.');
+ if(from!==contractFrom)contractHistory.push({contractFrom,contract,contractHours,tracksHours});
+ return {contractFrom:from,contractHistory};
+}
+
 function savePerson({db,admin,p}){
  check(admin,'Alleen de bedrijfsleider beheert medewerkers.');
  const name=String(p.name||'').trim(),hours=Number(p.contractHours),phone=String(p.phone||'').trim();
@@ -972,8 +1064,9 @@ function savePerson({db,admin,p}){
  }
  // Kan feestjes doen (ronde 16).
  const parties=p.parties===true||p.parties==='ja';
- const fields={name,role:p.role,contract:p.contract,contractHours:hours,phone,areas,tracksHours:p.tracksHours!==false,
-  parties,
+ const terms={contract:p.contract,contractHours:hours,tracksHours:p.tracksHours!==false};
+ const fields={name,role:p.role,phone,areas,parties,...terms,
+  ...employmentDates(db,old,p),...contractChange(db,old,p,terms),
   ...pay,...vacation};
  if(old)Object.assign(old,fields);else db.people.push({id:crypto.randomUUID(),...fields,active:true});
  if(p.fixed!==undefined)setFixedDays(db,old?.id||db.people.at(-1).id,p);
@@ -989,6 +1082,7 @@ function setFixedDays(db,user,p){
   if(on)interval({start,end});
   const same=on?now&&!now.off&&now.start===start&&now.end===end&&!now.fortnightly:!now||now.off;
   if(same)continue;
+  notClosed(db,date);
   db.rules=db.rules.filter(r=>!(r.user===user&&r.weekday===n&&r.date===from));
   db.rules.push(on?{user,weekday:n,date:from,start,end}:{user,weekday:n,date:from,off:true});
  }
@@ -1000,7 +1094,8 @@ const mayReportFor=(db,actor,s)=>actor.role==='admin'||actor.role==='lead'&&lead
 export function sickProblem(db,actor,s){
  if(!s)return 'Deze dienst bestaat niet.';
  if(closed(db,s.date))return 'Deze maand is afgesloten.';
- if(!tracksHours(db,s.user))return 'Voor '+(s.user===actor.id?'jou':'deze persoon')+' worden geen uren bijgehouden.';
+ if(!tracksHours(db,s.user,s.date))
+  return 'Voor '+(s.user===actor.id?'jou':'deze persoon')+' worden geen uren bijgehouden.';
  if(s.sick)return 'Deze dienst is al ziek gemeld.';
  if(s.deadline)return 'Een stand-bydienst kun je niet ziek melden.';
  if(s.unplanned)return 'Een ongeplande dienst kun je niet ziek melden.';
@@ -1071,6 +1166,7 @@ function answerOffer({db,actor,admin,p}){
    Object.assign(o.row,{start:p.start,end:p.end});o.turn='admin';return;
   }
   if(p.answer==='yes'){
+   checkPlan(db,o.row);
    const old=db.shifts.find(s=>s.id===o.row.id);
    check((old?JSON.stringify(old):null)===o.before&&!db.hours[o.row.id],'De oorspronkelijke dienst is gewijzigd.');
    for(const request of freeRequests(db,o.row)){
@@ -1145,6 +1241,7 @@ export function apply(previous,actorId,op,p){
  const db=structuredClone(previous);
  const actor=db.people.find(person=>person.id===actorId);
  check(actor,'Onbekend profiel.');
+ check(actor.active!==false,'Dit profiel is inactief.');
  for(const field of ['start','end','deadline']){
   if(p[field])check(/^([01]\d|2[0-3]):(00|15|30|45)$/.test(p[field]),'Kies tijden per kwartier.');
  }
@@ -1155,4 +1252,57 @@ export function apply(previous,actorId,op,p){
  });
  validate(db);
  return db;
+}
+
+// Gedeelde versie. De server levert het door de aanmelddienst bevestigde adres.
+export function accountFor(db,email){
+ const key=typeof email==='string'&&email.trim().toLowerCase();
+ const found=db.people.filter(p=>key&&p.email?.trim().toLowerCase()===key);
+ check(found.length===1&&found[0].active!==false,'Geen toegang.');
+ return found[0];
+}
+
+function teamMember(db,p,actor){
+ if(p.id===actor.id){
+  const {email,...own}=p;
+  return own;
+ }
+ const {id,role,active,areas,parties,phone,tracksHours}=p;
+ return {id,name:displayName(db,id),role,active,areas,parties,phone,tracksHours};
+}
+
+function teamShift(s,actor){
+ if(!s.sick||s.user===actor.id)return s;
+ const {by,at}=s.sick;
+ return {...s,sick:{by,at}};
+}
+
+function visibleHours(db,actor,shifts){
+ const hours={};
+ for(const s of shifts){
+  const entry=db.hours[s.id];
+  if(entry&&(s.user===actor.id||mayReview(db,actor,s)))hours[s.id]=entry;
+ }
+ return hours;
+}
+
+// Gebruik de volledige database voor apply. Deze selectie is alleen bedoeld voor weergave.
+export function viewFor(db,actor){
+ check(actor.active!==false,'Geen toegang.');
+ if(actor.role==='admin')return db;
+ const lead=actor.role==='lead',own=row=>row.user===actor.id;
+ const people=db.people.filter(p=>lead||p.id===actor.id).map(p=>teamMember(db,p,actor));
+ const shifts=db.shifts.filter(s=>own(s)||lead&&!s.unplanned||mayReview(db,actor,s))
+  .map(s=>teamShift(s,actor));
+ const weeklies=db.weeklies.map(w=>({...w,
+  reads:Object.hasOwn(w.reads,actor.id)?{[actor.id]:w.reads[actor.id]}:{}}));
+ return {
+  people,shifts,hours:visibleHours(db,actor,shifts),weeklies,
+  drafts:[],offers:db.offers.filter(o=>own(o.row)),updates:db.updates.filter(own),
+  rules:db.rules.filter(own),extra:db.extra.filter(own),requests:db.requests.filter(own),
+  normOverrides:db.normOverrides.filter(own),leaveCorrections:db.leaveCorrections.filter(own),
+  saldoCorrections:db.saldoCorrections.filter(own),monthReopens:[],
+  closedMonths:db.closedMonths.map(({month,staff})=>({month,staff:staff?.filter(id=>id===actor.id)})),
+  days:db.days,periods:db.periods,parties:db.parties,published:db.published
+ };
 }
