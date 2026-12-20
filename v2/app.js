@@ -1,4 +1,5 @@
 import {pilotRoster,migratePilot} from './pilot.js';
+import {fileClosing} from './model.js';
 import {calendarPage} from './calendar.js';
 import {ic} from '../ui.js';
 import {weekPage} from './week.js';
@@ -24,6 +25,9 @@ const read=()=>{
  // Oudere demogegevens: nieuwe lijsten en contracturen uit de proefdata aanvullen.
  data.normOverrides??=[];data.closedMonths??=[];data.monthReopens??=[];data.saldoCorrections??=[];
  data.leaveCorrections??=[];data.days??=[];data.weeklies??=[];data.periods??=[];data.parties??=[];
+ // Afsluitversies (plan livegang 1.1): een afgesloten maand uit oudere gegevens krijgt alsnog versie 1.
+ data.monthVersions??=[];
+ for(const c of [...data.closedMonths].sort((a,b)=>a.month.localeCompare(b.month)))if(!c.version)fileClosing(data,c);
  for(const p of data.people){
   p.contractHours??=pilotRoster().people.find(x=>x.id===p.id)?.contractHours;
   p.contract??=pilotRoster().people.find(x=>x.id===p.id)?.contract||(p.contractHours>0?'vast':'uren');

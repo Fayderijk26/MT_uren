@@ -427,16 +427,18 @@ const fixedDates=(db,r,from='',to='9999')=>{
  for(let d=r.date>from?r.date:from;d<=r.through&&d<=to;d=add(d,1))if(fixedDay(db,r.user,d))out.push(d);
  return out;
 };
-export const leaveDays=(db,r,from)=>fixedDates(db,r,from).length;
+export const leaveDays=(db,r,from,to)=>fixedDates(db,r,from,to).length;
 // Vakantiedagen over: startsaldo + per nieuw kalenderjaar de dagen per jaar, min goedgekeurd verlof, plus correcties
 // van de bedrijfsleider. Wat over is gaat mee naar het volgende jaar. null: niet ingesteld (bijvoorbeeld een oproepkracht).
-export function vacationLeft(db,user,state='approved'){
+// upTo: de stand aan het eind van die dag (voor de afsluitversie), anders alles wat is goedgekeurd.
+export function vacationLeft(db,user,state='approved',upTo=null){
  const p=db.people.find(x=>x.id===user);
  if(!p?.leaveYear||!mayPaidLeave(db,user))return null;
- const years=Number(today().slice(0,4))-Number(p.leaveYear);
+ const years=Number((upTo||today()).slice(0,4))-Number(p.leaveYear);
+ if(years<0)return null;
  const taken=db.requests.filter(r=>r.kind==='leave'&&r.type==='verlof'&&r.user===user
-  &&[].concat(state).includes(r.status)).reduce((sum,r)=>sum+leaveDays(db,r,p.leaveYear+'-01-01'),0);
- const fixes=db.leaveCorrections.filter(c=>c.user===user).reduce((sum,c)=>sum+c.days,0);
+  &&[].concat(state).includes(r.status)).reduce((sum,r)=>sum+leaveDays(db,r,p.leaveYear+'-01-01',upTo||undefined),0);
+ const fixes=db.leaveCorrections.filter(c=>c.user===user&&(!upTo||dayOf(c.at)<=upTo)).reduce((sum,c)=>sum+c.days,0);
  return p.leaveStartBalance+p.vacationDays*years-taken+fixes;
 }
 const dayWord=n=>n===1?'1 vakantiedag':n+' vakantiedagen';
@@ -500,7 +502,8 @@ export function monthSummary(db,month,day=today()){
  });
 }
 // Lopend saldo plus- en minuren (SPEC 9f): de verschillen van de afgesloten maanden plus de correcties van de
-// bedrijfsleider. Een maand telt mee zodra hij is afgesloten. Alleen bij een vast contract.
+// bedrijfsleider. Een maand telt mee zodra hij is afgesloten, met het verschil uit de afsluitversie (niet opnieuw
+// berekend, plan livegang 1.1). Alleen bij een vast contract.
 // before: alleen maanden en correcties vóór die maand (saldo aan het begin van de maand).
 // Het saldo blijft ook na een overstap naar oproep of zonder uren (besluit eigenaar 18 december).
 const hadSaldo=(person,date)=>[...(person?.contractHistory||[]),person].some(c=>c&&(c.contractFrom||'')<=date
@@ -508,7 +511,7 @@ const hadSaldo=(person,date)=>[...(person?.contractHistory||[]),person].some(c=>
 export function saldo(db,user,before='9999-12',date=before==='9999-12'?today():before+'-01'){
  if(!hadSaldo(db.people.find(p=>p.id===user),date))return null;
  const months=db.closedMonths.filter(c=>c.month<before)
-  .map(c=>monthSummary(db,c.month).find(r=>r.user===user)?.diff||0);
+  .map(c=>monthVersion(db,c.month)?.rows.find(r=>r.user===user)?.diff||0);
  const fixes=db.saldoCorrections.filter(c=>c.user===user&&dayOf(c.at).slice(0,7)<before).map(c=>c.minutes);
  return months.concat(fixes).reduce((a,b)=>a+b,0);
 }
@@ -544,6 +547,59 @@ function closeMonth({db,actor,p}){
   +'. Deze diensten tellen niet mee. Bevestig om af te sluiten.');
  payrollReady(db,p.month,rows);
  db.closedMonths.push({month:p.month,staff:rows.map(r=>r.user),by:actor.id,at:new Date().toISOString()});
+ fileClosing(db,db.closedMonths.at(-1));
+}
+// Afsluitversies (plan livegang 1.1). Bij elk afsluiten legt de app de hele maandadministratie vast in
+// db.monthVersions: V1, na heropenen V2, enzovoort. Een versie verandert daarna nooit meer. Dit is een bewuste
+// uitzondering op "sla geen afgeleide dingen op": een afgesloten loonmaand is een vastgelegd feit.
+export const monthVersion=(db,month)=>{
+ const c=db.closedMonths.find(x=>x.month===month);
+ return c?.version?db.monthVersions.find(v=>v.month===month&&v.version===c.version):undefined;
+};
+const RECORD=['approved','days','sick','waitShifts','leave','special','closedPaid','unpaid','overtime','norm','diff'];
+// De maandadministratie per medewerker zoals de export hem nodig heeft. Afgesloten: de vastgelegde versie.
+export function monthRecord(db,month){
+ const kept=monthVersion(db,month);
+ if(kept)return kept;
+ const start=month+'-01',next=add(lastDay(month),1).slice(0,7),summary=monthSummary(db,month);
+ const who=id=>db.people.find(x=>x.id===id),text=v=>String(v||'').trim();
+ const rows=summary.map(r=>{
+  const p=who(r.user),{contract,contractHours}=contractAt(p,start);
+  return {user:r.user,staffNumber:text(p.staffNumber),firstName:text(p.firstName),lastName:text(p.lastName),
+   initials:text(p.initials),name:displayName(db,r.user),contract,contractHours,
+   ...Object.fromEntries(RECORD.map(k=>[k,r[k]])),saldoStart:saldo(db,r.user,month,start),
+   saldoEnd:saldo(db,r.user,next,start),vacationStart:vacationLeft(db,r.user,'approved',add(start,-1)),
+   vacationEnd:vacationLeft(db,r.user,'approved',lastDay(month))};
+ });
+ const base=s=>({user:s.user,staffNumber:text(who(s.user).staffNumber),name:displayName(db,s.user),date:s.date});
+ const shifts=db.shifts.filter(s=>s.date.startsWith(month+'-')&&db.hours[s.id]?.status==='approved')
+  .sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start))
+  .map(s=>{const e=db.hours[s.id];return {...base(s),start:e.start,end:e.end,pause:e.pause,net:net(e)}});
+ const skipped=summary.flatMap(r=>r.open)
+  .map(({shift,status})=>({...base(shift),start:shift.start,end:shift.end,status}));
+ return {rows,shifts,skipped};
+}
+// Legt de versie vast bij een (net) afgesloten maand. Ook voor oudere gegevens zonder versie (app.js).
+export function fileClosing(db,entry){
+ const {month}=entry,n=db.monthVersions.filter(v=>v.month===month).length+1;
+ const reason=n>1?db.monthReopens.findLast(r=>r.month===month)?.reason||'':'';
+ const version={month,version:n,by:entry.by,at:entry.at,reason,...monthRecord(db,month)};
+ db.monthVersions.push(version);
+ entry.version=n;
+ // Het saldo aan het eind telt nu ook het verschil van deze maand.
+ const next=add(lastDay(month),1).slice(0,7);
+ for(const r of version.rows)r.saldoEnd=saldo(db,r.user,next,month+'-01');
+}
+// Wat er is veranderd tussen de laatste twee versies van een maand, per medewerker en per kolom.
+export function monthChanges(db,month){
+ const list=db.monthVersions.filter(v=>v.month===month);
+ if(list.length<2)return [];
+ const [was,now]=list.slice(-2),find=(v,user)=>v.rows.find(r=>r.user===user)||{};
+ return [...new Set([...was.rows,...now.rows].map(r=>r.user))].flatMap(user=>{
+  const a=find(was,user),b=find(now,user);
+  return ['staffNumber',...RECORD].filter(k=>(a[k]??null)!==(b[k]??null)).map(field=>({user,
+   name:b.name||a.name,staffNumber:b.staffNumber??a.staffNumber,field,was:a[field]??null,now:b[field]??null}));
+ });
 }
 // Vóór de loonadministratie (plan livegang 1.3): elk personeelsnummer ingevuld en uniek, en geen goedgekeurde
 // uren van dezelfde persoon die elkaar overlappen. Zo wordt niets dubbel of zonder nummer uitbetaald.
@@ -1321,7 +1377,9 @@ export function viewFor(db,actor){
   rules:db.rules.filter(own),extra:db.extra.filter(own),requests:db.requests.filter(own),
   normOverrides:db.normOverrides.filter(own),leaveCorrections:db.leaveCorrections.filter(own),
   saldoCorrections:db.saldoCorrections.filter(own),monthReopens:[],
-  closedMonths:db.closedMonths.map(({month,staff})=>({month,staff:staff?.filter(id=>id===actor.id)})),
+  closedMonths:db.closedMonths.map(({month,staff,version})=>({month,staff:staff?.filter(id=>id===actor.id),version})),
+  monthVersions:db.monthVersions.map(v=>({...v,rows:v.rows.filter(own),shifts:v.shifts.filter(own),
+   skipped:v.skipped.filter(own)})),
   days:db.days,periods:db.periods,parties:db.parties,published:db.published
  };
 }

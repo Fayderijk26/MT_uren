@@ -459,6 +459,24 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
   Het saldo plus- en minuren blijft zichtbaar na een overstap naar oproep of zonder uren.
   Een melding over een dichte dag noemt de dag en de medewerker.
 
+### Afsluitversies (plan livegang stap 2, 20 december 2026)
+
+- Besluit eigenaar: bij afsluiten legt de app de hele maandadministratie vast. Dat is een bewuste uitzondering op
+  werkregel 2, want een afgesloten loonmaand is een vastgelegd feit.
+- Nieuwe lijst `monthVersions`: per afsluiting maand, versie (1, 2, ...), door, op, reden (bij versie 2 en verder:
+  de reden van het laatste heropenen), per medewerker de gegevens voor de export (personeelsnummer, namen,
+  contract, uren, ziek, wachtdagen, verlof, bijzonder verlof, dicht doorbetaald, onbetaald, overuren, norm,
+  verschil, saldo begin en eind, vakantiedagen begin en eind), de goedgekeurde diensten en de diensten die bewust
+  niet meetellen. Een versie verandert nooit meer. Nieuw veld `version` bij `closedMonths`.
+- Export en saldo van een afgesloten maand komen uit de versie, niet uit een nieuwe berekening. Een latere
+  wijziging van naam, personeelsnummer, contract of rekenregel verandert ze dus niet.
+- Heropenen houdt de versie bewaard. Opnieuw afsluiten maakt de volgende versie. De uitgebreide export heeft dan
+  een tabblad "Verschil met V1" (wat per medewerker anders is). Het maandoverzicht toont de versie en de reden.
+- De gedeelde versie geeft een medewerker alleen de eigen regels van een versie.
+- Oudere gegevens met een afgesloten maand zonder versie krijgen bij het laden alsnog versie 1.
+- Nog niet: het maandoverzicht (de tabel) rekent ook bij een afgesloten maand opnieuw. Alleen export en saldo
+  gebruiken de versie.
+
 ### Voorbereiding gedeelde versie
 
 De server controleert het sessietoken bij Supabase Auth. Alleen één actief profiel met het bijbehorende

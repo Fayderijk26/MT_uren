@@ -1,4 +1,5 @@
-import {add,monthSummary,net,closed,mayCloseMonth,mayRemind,mayReview,mayEnter,lastDay,saldo} from './model.js';
+import {monthSummary,closed,mayCloseMonth,mayRemind,mayReview,mayEnter,lastDay,saldo,monthRecord,monthVersion,
+ monthChanges} from './model.js';
 import {button,card,line,field,name,dateLabel,moment,h,chip,clock} from './view.js';
 import {tabs,remindLink} from './hours.js';
 
@@ -36,12 +37,20 @@ function openRow(db,actor,o){
 
 const longDate=day=>new Intl.DateTimeFormat('nl-NL',{day:'numeric',month:'long',timeZone:'UTC'})
  .format(new Date(day+'T12:00:00Z'));
+// Welke versie geldt, en of het een correctie is (plan livegang 1.2).
+function versionNote(db,month){
+ const done=monthVersion(db,month),list=db.monthVersions.filter(v=>v.month===month);
+ if(done)return '<p>Versie '+done.version+(done.version>1?' · gecorrigeerd: '+h(done.reason):'')+'.</p>';
+ return list.length?'<p>Eerder afgesloten (versie '+list.length+') en heropend. Afsluiten maakt versie '
+  +(list.length+1)+'.</p>':'';
+}
 function statusCard(db,actor,month){
  const done=db.closedMonths.find(c=>c.month===month);
  if(done)return card('Afgesloten','<p>Afgesloten door '+h(name(db,done.by))+' · '+h(moment(done.at))+'.</p>'
+  +versionNote(db,month)
   +'<p>Uren van deze maand kunnen niet meer worden ingevuld, aangepast of goedgekeurd.</p>'
   +button('Noodknop: maand heropenen','reopenMonth',month));
- const intro='<p>Na afsluiten liggen de uren van deze maand vast.</p>';
+ const intro='<p>Na afsluiten liggen de uren van deze maand vast.</p>'+versionNote(db,month);
  const action=button('Maand afsluiten','closeMonth',month,true);
  if(mayCloseMonth(db,actor,month))return card('Maand afsluiten',intro+action);
  return card('Maand afsluiten','<p>Deze maand kan vanaf '+longDate(lastDay(month))+' worden afgesloten.</p>');
@@ -76,23 +85,17 @@ export function monthPage(db,actor,view){
 // De twee exports (SPEC 9h), alleen goedgekeurde uren. Per cel: tekst, een getal, {hours:minuten} of
 // {date}/{clock}; excel/roster.js maakt er een Excel-bestand van.
 export function exportData(db,month){
- const rows=monthSummary(db,month),who=id=>db.people.find(p=>p.id===id);
+ const {rows,shifts}=monthRecord(db,month),done=monthVersion(db,month);
  const hours=m=>({hours:m}),vast=r=>r.norm!==null;
- const payRow=r=>{const p=who(r.user);return [p.staffNumber||'',[p.lastName,p.initials].filter(Boolean).join(', '),
-  p.firstName||'',vast(r)?'Vast':'Oproep','',hours(r.approved),r.days,hours(r.sick),r.waitShifts,hours(r.leave),
-  hours(r.special),hours(r.closedPaid)]};
- const nextMonth=add(lastDay(month),1).slice(0,7);
- const fullRow=r=>{
-  const own=saldo(db,r.user,nextMonth,month+'-01');
-  return [who(r.user).staffNumber||'',name(db,r.user),
-  vast(r)?'Vast':'Oproep',hours(r.approved),hours(r.sick),r.waitShifts,...[r.leave,r.special,r.closedPaid,r.unpaid,
-   r.overtime,r.approved+r.sick+r.leave+r.special+r.closedPaid].map(hours),
-  ...(vast(r)?[r.norm,r.diff].map(hours):['','']),own===null?'':hours(own)]};
- const shifts=db.shifts.filter(s=>s.date.startsWith(month+'-')&&db.hours[s.id]?.status==='approved')
-  .sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start))
-  .map(s=>{const e=db.hours[s.id];return [who(s.user).staffNumber||'',name(db,s.user),{date:s.date},{clock:e.start},
-   {clock:e.end},hours(e.pause),hours(net(e))]});
- const metadata={revision:db.monthReopens.filter(r=>r.month===month).length,closed:closed(db,month+'-01')};
+ const payRow=r=>[r.staffNumber,[r.lastName,r.initials].filter(Boolean).join(', '),r.firstName,
+  vast(r)?'Vast':'Oproep','',hours(r.approved),r.days,hours(r.sick),r.waitShifts,hours(r.leave),
+  hours(r.special),hours(r.closedPaid)];
+ const fullRow=r=>[r.staffNumber,r.name,vast(r)?'Vast':'Oproep',hours(r.approved),hours(r.sick),r.waitShifts,
+  ...[r.leave,r.special,r.closedPaid,r.unpaid,r.overtime,r.approved+r.sick+r.leave+r.special+r.closedPaid].map(hours),
+  ...(vast(r)?[r.norm,r.diff].map(hours):['','']),r.saldoEnd===null?'':hours(r.saldoEnd)];
+ const shiftRow=s=>[s.staffNumber,s.name,{date:s.date},{clock:s.start},{clock:s.end},hours(s.pause),hours(s.net)];
+ // Revisie: het versienummer van de afsluiting (V1, V2...); voorlopig: hoeveel versies er al waren.
+ const metadata={revision:done?done.version:db.monthVersions.filter(v=>v.month===month).length,closed:!!done};
  const pay={file:'MonkeyTown-loonadministratie-'+month,metadata,sheets:[{name:'Loonadministratie',
   head:['Personeelsnummer','Achternaam en voorletters','Voornaam','Vast of oproep','Percentage','Uren gewerkt',
    'Dagen gewerkt','Ziek doorbetaald (uren)','Wachtdagen','Verlof (uren)','Bijzonder verlof betaald (uren)',
@@ -101,6 +104,18 @@ export function exportData(db,month){
   head:['Personeelsnummer','Naam','Contract','Gewerkt','Ziek doorbetaald','Wachtdagen','Verlof',
    'Bijzonder verlof betaald','Dicht doorbetaald','Onbetaald vrij','Overuren ingezet','Totaal','Norm','Verschil',
 'Saldo'],rows:rows.map(fullRow)},{name:'Diensten',
-  head:['Personeelsnummer','Naam','Datum','Begin','Einde','Pauze','Netto gewerkt'],rows:shifts}]};
+  head:['Personeelsnummer','Naam','Datum','Begin','Einde','Pauze','Netto gewerkt'],rows:shifts.map(shiftRow)}]};
+ if(done?.version>1)full.sheets.push(changeSheet(db,month,done.version));
  return {pay,full};
+}
+// Na een correctie (V2 en verder): wat er per medewerker anders is dan in de vorige versie.
+const CHANGE_LABELS={staffNumber:'Personeelsnummer',approved:'Gewerkt',days:'Dagen gewerkt',sick:'Ziek doorbetaald',
+ waitShifts:'Wachtdagen',leave:'Verlof',special:'Bijzonder verlof betaald',closedPaid:'Dicht doorbetaald',
+ unpaid:'Onbetaald vrij',overtime:'Overuren ingezet',norm:'Norm',diff:'Verschil'};
+const COUNTS=['staffNumber','days','waitShifts'];
+function changeSheet(db,month,version){
+ const value=(field,v)=>v===null?'':COUNTS.includes(field)?v:{hours:v};
+ return {name:'Verschil met V'+(version-1),head:['Personeelsnummer','Naam','Wat','Was','Nu'],
+  rows:monthChanges(db,month).map(c=>[c.staffNumber,c.name,CHANGE_LABELS[c.field],value(c.field,c.was),
+   value(c.field,c.now)])};
 }
