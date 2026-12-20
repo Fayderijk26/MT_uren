@@ -171,8 +171,10 @@ export async function exportMonth(month,book) {
     throw Error('De maandexport mist een geldige revisie of afsluitstatus.');
   }
   const status = closed ? 'Afgesloten' : 'Voorlopig';
-  sheets.push({name:'Exportinformatie',rows:[['Maand','Status','Revisie'],[month,status,number(revision,0)]],
-    widths:[16,20,14]});
+  // Bij een afgesloten maand: welke versie, wie wanneer afsloot en bij een correctie de reden.
+  const {closedBy='',closedAt='',reason=''} = book.metadata;
+  const head = ['Maand','Status','Versie','Afgesloten door','Afgesloten op','Reden correctie'];
+  sheets.push({name:'Exportinformatie',rows:[head,[month,status,number(revision,0),closedBy,closedAt,reason]],widths:[16,20,10,22,26,40]});
   const blob = await createBook(sheets);
   download(blob,book.file+'-'+status.toLowerCase()+'-v'+revision+'.xlsx');
   return blob;

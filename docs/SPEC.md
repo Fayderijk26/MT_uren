@@ -474,8 +474,10 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
   een tabblad "Verschil met V1" (wat per medewerker anders is). Het maandoverzicht toont de versie en de reden.
 - De gedeelde versie geeft een medewerker alleen de eigen regels van een versie.
 - Oudere gegevens met een afgesloten maand zonder versie krijgen bij het laden alsnog versie 1.
-- Nog niet: het maandoverzicht (de tabel) rekent ook bij een afgesloten maand opnieuw. Alleen export en saldo
-  gebruiken de versie.
+- Ook de tabel in het maandoverzicht komt bij een afgesloten maand uit de versie. Daaronder staan Afgesloten en
+  Exports, en onderaan "Niet meegeteld" (de diensten die bij afsluiten bewust niet meetelden, zonder knoppen).
+- Het tabblad Exportinformatie in beide Excel-bestanden vermeldt maand, status, versie, afgesloten door, afgesloten
+  op en bij een correctie de reden.
 
 ### Weekoverzicht en maandcheck (plan livegang stap 3, 20 december 2026)
 

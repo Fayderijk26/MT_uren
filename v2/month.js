@@ -12,12 +12,13 @@ function personRow(db,month,r){
  const norm=r.norm===null?'–':closed(db,month+'-01')?h(short(r.norm)):button(short(r.norm),'norm',r.user);
  // Saldo (SPEC 9f): een knop waarmee de bedrijfsleider het bekijkt of op 0 zet. Geen saldo bij een oproepkracht.
  const own=saldo(db,r.user),balance=own===null?'–':button(short(own),'saldo',r.user);
- const cells=[h(name(db,r.user)),short(r.approved),norm+(changed?'<small>aangepast</small>':''),
+ const cells=[h(r.name||name(db,r.user)),short(r.approved),norm+(changed?'<small>aangepast</small>':''),
   r.diff===null?'–':short(r.diff),balance,r.open.length||'–'];
  return '<tr class="person">'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
 }
 function personTable(db,month,rows){
- const head=['Medewerker','Goedgekeurd','Norm','Verschil','Saldo','Open'].map(x=>'<th>'+x+'</th>').join('');
+ const last=monthVersion(db,month)?'Niet geteld':'Open';
+ const head=['Medewerker','Goedgekeurd','Norm','Verschil','Saldo',last].map(x=>'<th>'+x+'</th>').join('');
  return '<div class="monthscroll"><table class="monthgrid"><thead><tr>'+head+'</tr></thead><tbody>'
   +rows.map(r=>personRow(db,month,r)).join('')+'</tbody></table></div>';
 }
@@ -29,7 +30,7 @@ function openAction(db,actor,{shift,status}){
  if(mayEnter(db,actor,shift))return button('Uren invullen','entry',shift.id,true);
  return mayRemind(db,actor,shift)?remindLink(db,[shift],status):'';
 }
-const openTitle=(db,o)=>name(db,o.shift.user)+' · '+dateLabel(o.shift.date);
+const openTitle=(db,o)=>(o.shift.name||name(db,o.shift.user))+' · '+dateLabel(o.shift.date);
 function openRow(db,actor,o){
  const row=line(openTitle(db,o),clock(o.shift),openAction(db,actor,o),chip(o.status));
  return '<div class="compact">'+row+'</div>';
@@ -77,18 +78,31 @@ export function closeMonthBody(db,month){
  return waiting+'<p class="notice">Let op: '+text+' niet in de export.</p>'+rows
   +'<label class="field"><span><input type="checkbox" name="confirm" required> Toch afsluiten</span></label>';
 }
+// De rijen van het overzicht. Afgesloten: uit de afsluitversie, met de diensten die bewust niet meetelden als open.
+function overviewRows(db,month){
+ const done=monthVersion(db,month);
+ if(!done)return monthSummary(db,month);
+ const shift=o=>({shift:{...o,id:''},status:o.status});
+ return done.rows.map(r=>({...r,open:done.skipped.filter(o=>o.user===r.user).map(shift)}));
+}
 export function monthPage(db,actor,view){
- const month=view.month,rows=monthSummary(db,month);
+ const month=view.month,rows=overviewRows(db,month);
  const open=rows.flatMap(r=>r.open);
  let html=tabs(db,actor,'month')+card('Maandoverzicht',field('Maand','month','month',month,'data-view="month"')
   +personTable(db,month,rows));
- const openRows=open.map(o=>openRow(db,actor,o));
- html+=card('Nog open ('+open.length+')',openRows.join('')||'<p>Alle uren van deze maand zijn goedgekeurd.</p>');
- if(!closed(db,month+'-01'))html+=checkCard(db,month);
+ const done=monthVersion(db,month);
+ if(!done){
+  const openRows=open.map(o=>openRow(db,actor,o));
+  html+=card('Nog open ('+open.length+')',openRows.join('')||'<p>Alle uren van deze maand zijn goedgekeurd.</p>');
+  html+=checkCard(db,month);
+ }
  html+=statusCard(db,actor,month);
  html+=card('Exports','<p>Alleen goedgekeurde uren. Uren staan als decimaal getal (6,50).</p>'
   +'<div class="vactions">'+button('Export loonadministratie','export','pay',true)
   +button('Uitgebreide export','export','full')+'</div>');
+ // Afgesloten: onderaan wat bij afsluiten bewust niet meetelde, zonder knoppen.
+ const skipped=done?open.map(o=>'<div class="compact">'+line(openTitle(db,o),clock(o.shift),'',chip(o.status))+'</div>'):[];
+ if(skipped.length)html+=card('Niet meegeteld ('+skipped.length+')',skipped.join(''));
  return html;
 }
 
@@ -105,7 +119,8 @@ export function exportData(db,month){
   ...(vast(r)?[r.norm,r.diff].map(hours):['','']),r.saldoEnd===null?'':hours(r.saldoEnd)];
  const shiftRow=s=>[s.staffNumber,s.name,{date:s.date},{clock:s.start},{clock:s.end},hours(s.pause),hours(s.net)];
  // Revisie: het versienummer van de afsluiting (V1, V2...); voorlopig: hoeveel versies er al waren.
- const metadata={revision:done?done.version:db.monthVersions.filter(v=>v.month===month).length,closed:!!done};
+ const metadata={revision:done?done.version:db.monthVersions.filter(v=>v.month===month).length,closed:!!done,
+  closedBy:done?name(db,done.by):'',closedAt:done?closedMoment(done.at):'',reason:done?.reason||''};
  const pay={file:'MonkeyTown-loonadministratie-'+month,metadata,sheets:[{name:'Loonadministratie',
   head:['Personeelsnummer','Achternaam en voorletters','Voornaam','Vast of oproep','Percentage','Uren gewerkt',
    'Dagen gewerkt','Ziek doorbetaald (uren)','Wachtdagen','Verlof (uren)','Bijzonder verlof betaald (uren)',
@@ -118,6 +133,11 @@ export function exportData(db,month){
  if(done?.version>1)full.sheets.push(changeSheet(db,month,done.version));
  return {pay,full};
 }
+// Tijdstip van afsluiten voor in het Excel-bestand: 1 december 2026 09:00.
+const closedMoment=iso=>{
+ const part=o=>new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',...o}).format(new Date(iso));
+ return part({day:'numeric',month:'long',year:'numeric'})+' '+part({hour:'2-digit',minute:'2-digit'});
+};
 // Na een correctie (V2 en verder): wat er per medewerker anders is dan in de vorige versie.
 const CHANGE_LABELS={staffNumber:'Personeelsnummer',approved:'Gewerkt',days:'Dagen gewerkt',sick:'Ziek doorbetaald',
  waitShifts:'Wachtdagen',leave:'Verlof',special:'Bijzonder verlof betaald',closedPaid:'Dicht doorbetaald',
