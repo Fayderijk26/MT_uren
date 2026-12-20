@@ -12,6 +12,17 @@ export function add(day,n){
 }
 export const weekday = day => new Date(day+'T12:00Z').getUTCDay()||7;
 export const monday = day => add(day,1-weekday(day));
+// ISO-weeknummer (week 1 is de week met de eerste donderdag van het jaar) en het jaar waar die week bij hoort.
+export const weekYear=week=>add(monday(week),3).slice(0,4);
+export function weekNumber(week){
+ const thursday=new Date(add(monday(week),3)+'T12:00Z'),jan1=new Date(thursday.getUTCFullYear()+'-01-01T12:00Z');
+ return 1+Math.floor((thursday-jan1)/864e5/7);
+}
+// Datum en tijd voluit, in Nederlandse tijd: 1 december 2026 09:00 (export en mail).
+export const fullMoment=iso=>{
+ const part=o=>new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',...o}).format(new Date(iso));
+ return part({day:'numeric',month:'long',year:'numeric'})+' '+part({hour:'2-digit',minute:'2-digit'});
+};
 export const intersects = (a,b) => a.start<b.end && b.start<a.end;
 export const minutes = time => Number(time.slice(0,2))*60+Number(time.slice(3));
 export function check(ok,message){if(!ok)throw Error(message)}

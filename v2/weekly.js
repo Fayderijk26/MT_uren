@@ -1,12 +1,7 @@
 // De Weekly (ronde 14): het bericht van de bedrijfsleider bij een gepubliceerde week. Alleen weergave.
-import {add,weeklyFor,mustRead,weeklyReaders,displayName} from './model.js';
+import {add,weeklyFor,mustRead,weeklyReaders,displayName,weekNumber} from './model.js';
 import {h,button,dateLabel} from './view.js';
 
-// ISO-weeknummer (week 1 is de week met de eerste donderdag van het jaar).
-export function weekNumber(week){
- const thursday=new Date(add(week,3)+'T12:00Z'),jan1=new Date(thursday.getUTCFullYear()+'-01-01T12:00Z');
- return 1+Math.floor((thursday-jan1)/864e5/7);
-}
 export const weeklyTitle=week=>'Weekly · week '+weekNumber(week)+' ('+dateLabel(week)+' – '+dateLabel(add(week,6))+')';
 
 // Tekst met regels die met "- " beginnen: die worden een opsomming.
