@@ -632,6 +632,20 @@ export function fileClosing(db,entry){
  const next=add(lastDay(month),1).slice(0,7);
  for(const r of version.rows)r.saldoEnd=saldo(db,r.user,next,month+'-01');
 }
+// Gegevensversie (plan livegang 2.4). Verandert de opbouw van db, verhoog dan SCHEMA en zet de omzetting hieronder.
+// migrate draait bij elk laden (browser en straks de server) en ook bij het terugzetten van een oude back-up.
+export const SCHEMA=1;
+const LISTS=['normOverrides','closedMonths','monthVersions','monthReopens','saldoCorrections','leaveCorrections',
+ 'days','weeklies','periods','parties'];
+export function migrate(db){
+ check(!(db.schemaVersion>SCHEMA),'Deze gegevens zijn van een nieuwere versie van de app. Vernieuw de pagina.');
+ for(const k of LISTS)db[k]??=[];
+ for(const p of db.people){p.active??=true;p.phone??='';}
+ // Versie 1: een afgesloten maand zonder afsluitversie krijgt er alsnog een (plan livegang 1.1).
+ for(const c of [...db.closedMonths].sort((a,b)=>a.month.localeCompare(b.month)))if(!c.version)fileClosing(db,c);
+ db.schemaVersion=SCHEMA;
+ return db;
+}
 // Wat er is veranderd tussen de laatste twee versies van een maand, per medewerker en per kolom.
 export function monthChanges(db,month){
  const list=db.monthVersions.filter(v=>v.month===month);
