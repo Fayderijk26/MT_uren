@@ -147,13 +147,17 @@ export function weekOverview(db,week,day=today()){
  const approved=done.reduce((sum,s)=>sum+net(db.hours[s.id]),0);
  const missingCount=missing(db,{role:'admin'},day).filter(m=>inWeek(m.shift.date)).length;
  const [pending,returned]=[status('pending').length,status('returned').length],requests=openRequests(db);
+ // Wat uit eerdere weken (in een open maand) nog open staat, telt ook als actie: anders lijkt alles in orde.
+ const before=s=>s.date<week&&!closed(db,s.date)&&!s.deadline&&tracksHours(db,s.user,s.date);
+ const older=missing(db,{role:'admin'},day).filter(m=>m.shift.date<week).length
+  +db.shifts.filter(s=>before(s)&&['pending','returned'].includes(db.hours[s.id]?.status)).length;
  // Vaker dan 2 keer ziek in de maand waarin de week eindigt (alleen het aantal medewerkers).
  const sick=db.shifts.filter(s=>s.sick&&s.date.startsWith(end.slice(0,7))).map(s=>s.user);
  const deviations={times:done.filter(s=>!s.unplanned&&Math.abs(gross(db.hours[s.id])-gross(s))>60).length,
   unplanned:shifts.filter(s=>s.unplanned).length,
   sickOften:new Set(sick.filter(u=>sick.filter(x=>x===u).length>2)).size};
- return {week,planned,approved,diff:approved-planned,missing:missingCount,pending,returned,requests,deviations,
-  todo:missingCount+pending+returned+requests};
+ return {week,planned,approved,diff:approved-planned,missing:missingCount,pending,returned,requests,older,deviations,
+  todo:missingCount+pending+returned+requests+older};
 }
 // Maandcheck (plan livegang 5): wat het afsluiten van deze maand nog tegenhoudt of aandacht vraagt.
 export function monthCheck(db,month,day=today()){

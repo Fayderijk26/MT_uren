@@ -87,3 +87,13 @@ test('Maandcheck: Eva ziet wat het afsluiten nog tegenhoudt, ook een ontbrekend 
  const html=monthPage(db,person(db,'eva'),{month:'2026-11'});
  assert.match(html,/Maandcheck[\s\S]*Het personeelsnummer ontbreekt bij: Elise B/);
 });
+
+test('Staat er uit een eerdere week nog iets open, dan is het niet "alles in orde"',t=>{
+ at(t,'2026-11-30T09:00:00+01:00');
+ const db=pilotRoster();
+ db.shifts=db.shifts.filter(s=>s.date<'2026-11-23'||s.date>'2026-11-29');db.requests=[];db.extra=[];
+ const o=weekOverview(db,'2026-11-23');
+ assert.ok(o.older>=1,'Sylvia heeft 17 november nog niet ingevuld');
+ assert.equal(o.todo,o.older);
+ assert.match(todayPage(db,person(db,'eva')),/Actie nodig[\s\S]*Nog open uit eerdere weken/);
+});

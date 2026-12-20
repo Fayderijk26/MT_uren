@@ -1,6 +1,6 @@
 import {monthSummary,closed,mayCloseMonth,monthCheck,mayRemind,mayReview,mayEnter,lastDay,saldo,monthRecord,monthVersion,
  monthChanges} from './model.js';
-import {button,card,line,field,name,dateLabel,moment,h,chip,clock} from './view.js';
+import {button,card,line,field,name,dateLabel,moment,h,chip,clock,facts,verdict} from './view.js';
 import {tabs,remindLink} from './hours.js';
 
 
@@ -47,12 +47,11 @@ function versionNote(db,month){
 // Maandcheck (plan livegang 5): wat het afsluiten nog tegenhoudt. Dezelfde cijfers komen later in de mail.
 function checkCard(db,month){
  const c=monthCheck(db,month);
- if(!c.todo)return card('Maandcheck','<p>Alles in orde: de maand kan worden afgesloten.</p>');
  const counts=[['Uren ontbreken',c.missing],['Te beoordelen',c.pending],['Aanpassing gevraagd',c.returned],
-  ['Ziek, wacht op besluit',c.sick]].filter(([,n])=>n).map(([a,n])=>line(a,String(n)));
+  ['Ziek, wacht op besluit',c.sick]].filter(([,n])=>n);
  const problems=c.problems.map(p=>'<p class="notice">'+h(p)+'</p>').join('');
- return card('Maandcheck','<p>Nog '+c.todo+(c.todo===1?' punt':' punten')+' voor het afsluiten.</p>'
-  +counts.join('')+problems);
+ return card('Maandcheck',verdict(c.todo,'Alles in orde: de maand kan worden afgesloten.',
+  'Nog '+c.todo+(c.todo===1?' punt':' punten')+' voor het afsluiten.')+(counts.length?facts(counts):'')+problems);
 }
 function statusCard(db,actor,month){
  const done=db.closedMonths.find(c=>c.month===month);
