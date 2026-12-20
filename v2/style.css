@@ -131,3 +131,9 @@ dialog{width:min(560px,calc(100% - 16px))}
 .dayactions{margin-top:12px}
 .periodlist .vactions{flex-wrap:nowrap;flex-shrink:0}
 .periodlist .vactions button{padding-left:10px;padding-right:10px}
+
+.facts-table{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 14px}
+.facts-table td{padding:9px 0;border-bottom:1px solid var(--line);white-space:normal}
+.facts-table td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.verdict{padding:11px 13px;border-radius:9px;font-size:14px;font-weight:650;margin:10px 0}
+.verdict.ok{background:#e5f3e7;color:#2b6b3c}.verdict.todo{background:#fdf0d9;color:#8b571c}

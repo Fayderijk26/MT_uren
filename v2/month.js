@@ -1,6 +1,6 @@
-import {monthSummary,closed,mayCloseMonth,mayRemind,mayReview,mayEnter,lastDay,saldo,monthRecord,monthVersion,
+import {monthSummary,closed,mayCloseMonth,monthCheck,mayRemind,mayReview,mayEnter,lastDay,saldo,monthRecord,monthVersion,
  monthChanges} from './model.js';
-import {button,card,line,field,name,dateLabel,moment,h,chip,clock} from './view.js';
+import {button,card,line,field,name,dateLabel,moment,h,chip,clock,facts,verdict} from './view.js';
 import {tabs,remindLink} from './hours.js';
 
 
@@ -44,6 +44,15 @@ function versionNote(db,month){
  return list.length?'<p>Eerder afgesloten (versie '+list.length+') en heropend. Afsluiten maakt versie '
   +(list.length+1)+'.</p>':'';
 }
+// Maandcheck (plan livegang 5): wat het afsluiten nog tegenhoudt. Dezelfde cijfers komen later in de mail.
+function checkCard(db,month){
+ const c=monthCheck(db,month);
+ const counts=[['Uren ontbreken',c.missing],['Te beoordelen',c.pending],['Aanpassing gevraagd',c.returned],
+  ['Ziek, wacht op besluit',c.sick]].filter(([,n])=>n);
+ const problems=c.problems.map(p=>'<p class="notice">'+h(p)+'</p>').join('');
+ return card('Maandcheck',verdict(c.todo,'Alles in orde: de maand kan worden afgesloten.',
+  'Nog '+c.todo+(c.todo===1?' punt':' punten')+' voor het afsluiten.')+(counts.length?facts(counts):'')+problems);
+}
 function statusCard(db,actor,month){
  const done=db.closedMonths.find(c=>c.month===month);
  if(done)return card('Afgesloten','<p>Afgesloten door '+h(name(db,done.by))+' · '+h(moment(done.at))+'.</p>'
@@ -75,6 +84,7 @@ export function monthPage(db,actor,view){
   +personTable(db,month,rows));
  const openRows=open.map(o=>openRow(db,actor,o));
  html+=card('Nog open ('+open.length+')',openRows.join('')||'<p>Alle uren van deze maand zijn goedgekeurd.</p>');
+ if(!closed(db,month+'-01'))html+=checkCard(db,month);
  html+=statusCard(db,actor,month);
  html+=card('Exports','<p>Alleen goedgekeurde uren. Uren staan als decimaal getal (6,50).</p>'
   +'<div class="vactions">'+button('Export loonadministratie','export','pay',true)

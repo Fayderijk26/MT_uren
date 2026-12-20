@@ -23,6 +23,11 @@ export const button=(label,act,id='',primary=false)=>'<button type="button" clas
 export const link=(label,href)=>
  '<a class="secondary" href="'+h(href)+'" target="_blank" rel="noopener">'+h(label)+'</a>';
 export const card=(title,body)=>'<section class="card"><h2>'+title+'</h2>'+body+'</section>';
+// Korte tabel met een omschrijving en een getal per regel (weekoverzicht, maandcheck).
+export const facts=rows=>'<table class="facts-table"><tbody>'+rows.map(([label,value])=>'<tr><td>'+h(label)
+ +'</td><td>'+h(String(value))+'</td></tr>').join('')+'</tbody></table>';
+// Bovenaan een overzicht: in orde (groen) of actie nodig (oranje).
+export const verdict=(todo,ok,action)=>'<p class="verdict '+(todo?'todo':'ok')+'">'+h(todo?action:ok)+'</p>';
 export const line=(title,description,actions='',status='')=>'<article class="vrow"><div><b>'+h(title)+'</b><small>'
  +h(description)+'</small>'+(status?'<div class="chips">'+status+'</div>':'')
  +'</div><div class="vactions">'+actions+'</div></article>';
