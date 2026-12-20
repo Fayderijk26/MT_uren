@@ -132,8 +132,35 @@ export const teamMissing=(db,actor,day=today())=>missing(db,actor,day).filter(m=
 export function badges(db,actor,day=today()){
  const mine=ownTodo(db,actor,day).length;
  const review=actor.role==='employee'?0:toReview(db,actor).length+teamMissing(db,actor,day).length;
- const requests=actor.role==='admin'?db.requests.filter(r=>r.status==='pending').length+extraToDecide(db).length:0;
+ const requests=actor.role==='admin'?openRequests(db):0;
  return {mine,review,hours:mine+review,requests:offersFor(db,actor).length+requests};
+}
+// Open aanvragen voor de bedrijfsleider: vrij en dagen, plus doorgegeven extra beschikbaarheid.
+export const openRequests=db=>db.requests.filter(r=>r.status==='pending').length+extraToDecide(db).length;
+// Weekoverzicht voor de bedrijfsleider (plan livegang 4), voor de week die begint op maandag week.
+// Alleen diensten van wie uren bijhoudt, zonder stand-by. Ingepland: de geplande diensten met de pauze volgens de regel.
+export function weekOverview(db,week,day=today()){
+ const end=add(week,6),inWeek=d=>d>=week&&d<=end,gross=x=>minutes(x.end)-minutes(x.start);
+ const shifts=db.shifts.filter(s=>inWeek(s.date)&&!s.deadline&&tracksHours(db,s.user,s.date));
+ const status=st=>shifts.filter(s=>db.hours[s.id]?.status===st),done=status('approved');
+ const planned=shifts.filter(s=>!s.unplanned).reduce((sum,s)=>sum+gross(s)-pauseFor(gross(s)),0);
+ const approved=done.reduce((sum,s)=>sum+net(db.hours[s.id]),0);
+ const missingCount=missing(db,{role:'admin'},day).filter(m=>inWeek(m.shift.date)).length;
+ const [pending,returned]=[status('pending').length,status('returned').length],requests=openRequests(db);
+ // Vaker dan 2 keer ziek in de maand waarin de week eindigt (alleen het aantal medewerkers).
+ const sick=db.shifts.filter(s=>s.sick&&s.date.startsWith(end.slice(0,7))).map(s=>s.user);
+ const deviations={times:done.filter(s=>!s.unplanned&&Math.abs(gross(db.hours[s.id])-gross(s))>60).length,
+  unplanned:shifts.filter(s=>s.unplanned).length,
+  sickOften:new Set(sick.filter(u=>sick.filter(x=>x===u).length>2)).size};
+ return {week,planned,approved,diff:approved-planned,missing:missingCount,pending,returned,requests,deviations,
+  todo:missingCount+pending+returned+requests};
+}
+// Maandcheck (plan livegang 5): wat het afsluiten van deze maand nog tegenhoudt of aandacht vraagt.
+export function monthCheck(db,month,day=today()){
+ const rows=monthSummary(db,month,day),open=rows.flatMap(r=>r.open),count=st=>open.filter(o=>o.status===st).length;
+ const sick=db.shifts.filter(s=>s.date.startsWith(month+'-')&&sickOpen(s)).length;
+ const problems=payrollIssues(db,month,rows),[missed,pending,returned]=['missing','pending','returned'].map(count);
+ return {missing:missed,pending,returned,sick,problems,todo:missed+pending+returned+sick+problems.length};
 }
 // Herinneren mag de bedrijfsleider of de dagleiding van die dag, nooit aan zichzelf.
 // Na de maand heeft herinneren geen zin meer: de medewerker kan niets meer invullen.
@@ -603,21 +630,28 @@ export function monthChanges(db,month){
 }
 // Vóór de loonadministratie (plan livegang 1.3): elk personeelsnummer ingevuld en uniek, en geen goedgekeurde
 // uren van dezelfde persoon die elkaar overlappen. Zo wordt niets dubbel of zonder nummer uitbetaald.
-function payrollReady(db,month,rows){
- const people=rows.map(r=>db.people.find(x=>x.id===r.user)),nr=x=>String(x.staffNumber||'').trim();
+// Geeft de problemen als zinnen; afsluiten stopt bij de eerste.
+function payrollIssues(db,month,rows){
+ const people=rows.map(r=>db.people.find(x=>x.id===r.user)),nr=x=>String(x.staffNumber||'').trim(),out=[];
  const names=list=>list.map(x=>displayName(db,x.id)).join(', ');
  const none=people.filter(x=>!nr(x));
- check(!none.length,'Het personeelsnummer ontbreekt bij: '+names(none)+'. Vul het eerst in bij Medewerkers.');
- for(const n of new Set(people.map(nr))){
+ if(none.length)out.push('Het personeelsnummer ontbreekt bij: '+names(none)+'. Vul het eerst in bij Medewerkers.');
+ for(const n of new Set(people.map(nr).filter(Boolean))){
   const same=people.filter(x=>nr(x)===n);
-  check(same.length<2,'Hetzelfde personeelsnummer ('+n+') bij: '+names(same)+'. Pas het eerst aan bij Medewerkers.');
+  if(same.length>1)out.push('Hetzelfde personeelsnummer ('+n+') bij: '+names(same)
+   +'. Pas het eerst aan bij Medewerkers.');
  }
  const done=db.shifts.filter(s=>s.date.startsWith(month+'-')&&db.hours[s.id]?.status==='approved');
  for(const [i,s] of done.entries()){
   const twin=done.slice(i+1).find(t=>t.user===s.user&&t.date===s.date&&intersects(db.hours[t.id],db.hours[s.id]));
-  check(!twin,'Uren overlappen bij: '+displayName(db,s.user)+' op '+longDate(s.date)
+  if(twin)out.push('Uren overlappen bij: '+displayName(db,s.user)+' op '+longDate(s.date)
    +'. Pas ze eerst aan, anders worden ze dubbel betaald.');
  }
+ return out;
+}
+function payrollReady(db,month,rows){
+ const issues=payrollIssues(db,month,rows);
+ check(!issues.length,issues[0]);
 }
 // Noodknop: een afgesloten maand weer openen, met reden. Wordt vastgelegd in monthReopens.
 function reopenMonth({db,actor,p}){

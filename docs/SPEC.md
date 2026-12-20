@@ -477,6 +477,19 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - Nog niet: het maandoverzicht (de tabel) rekent ook bij een afgesloten maand opnieuw. Alleen export en saldo
   gebruiken de versie.
 
+### Weekoverzicht en maandcheck (plan livegang stap 3, 20 december 2026)
+
+- De bedrijfsleider ziet op Vandaag het **Weekoverzicht** van vorige week (maandag tot en met zondag): ingepland
+  (geplande diensten met de pauze volgens de regel), gewerkt en goedgekeurd, het verschil, uren die ontbreken, te
+  beoordelen, aanpassing gevraagd en open aanvragen. Bovenaan "Actie nodig: X punten" of "Alles in orde, je hoeft
+  niets te doen". Alleen wie uren bijhoudt, geen stand-by. Functie `weekOverview` in `model.js`.
+- **Opvallend** (besluit eigenaar 20 december): gewerkte tijden die meer dan 1 uur afwijken van het rooster, niet
+  ingeplande diensten, en het aantal medewerkers dat in die maand vaker dan 2 keer ziek is (zonder namen).
+- In het Maandoverzicht staat bij een open maand de **Maandcheck**: wat het afsluiten nog tegenhoudt (ontbreekt,
+  te beoordelen, aanpassing gevraagd, ziek zonder besluit, problemen met personeelsnummers of overlappende uren).
+  Functie `monthCheck`; het afsluiten gebruikt dezelfde controles.
+- Dezelfde cijfers komen later in de mails aan de bedrijfsleider (ronde 8e en 11).
+
 ### Voorbereiding gedeelde versie
 
 De server controleert het sessietoken bij Supabase Auth. Alleen één actief profiel met het bijbehorende

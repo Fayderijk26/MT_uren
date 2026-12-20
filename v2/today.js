@@ -1,7 +1,8 @@
 import {today,leads,ownTodo,toReview,offersFor,teamMissing,busy,ended,extraToDecide,sickList,sickToDecide,
- tracksHours,mustRead,monday,holidayNotices,add,partiesOn,partyStaff,toiletList} from './model.js';
+ tracksHours,mustRead,monday,holidayNotices,add,partiesOn,partyStaff,toiletList,weekOverview} from './model.js';
 import {card,line,name,clock,dateLabel,button,sortDate,requestName,requestChip,requestLength,chip,h,sickButton,
- leaveNames,sickStatus,sickDecision,partyText} from './view.js';
+ leaveNames,sickStatus,sickDecision,partyText,duration} from './view.js';
+import {weekNumber} from './weekly.js';
 import {askText,reasonText,offerTitle} from './offers.js';
 import {reviewRow,missingRow,missingByPerson} from './hours.js';
 // Eigen dienst: status als label; knop om in te vullen, aan te passen of te bekijken, en Ziek melden.
@@ -154,9 +155,23 @@ function restCards(db,actor,mine,day){
  if(notes.length)html+=card('Roosterwijzigingen',notes.map(note).join(''));
  return html;
 }
+// Weekoverzicht van vorige week voor de bedrijfsleider (plan livegang 4). Dezelfde cijfers komen later in de mail.
+function weekCard(db,day){
+ const week=add(monday(day),-7),o=weekOverview(db,week,day),d=o.deviations;
+ const status=o.todo?'<p class="notice">Actie nodig: '+o.todo+(o.todo===1?' punt.':' punten.')+'</p>'
+  :'<p>Alles in orde, je hoeft niets te doen.</p>';
+ const rows=[['Ingepland',duration(o.planned)],['Gewerkt en goedgekeurd',duration(o.approved)],
+  ['Verschil',duration(o.diff)],['Uren ontbreken',o.missing],['Te beoordelen',o.pending],
+  ['Aanpassing gevraagd',o.returned],['Open aanvragen',o.requests]].map(([a,b])=>line(a,String(b)));
+ const odd=[[d.times,'gewerkt wijkt meer dan 1 uur af van het rooster'],[d.unplanned,'niet ingeplande diensten'],
+  [d.sickOften,'medewerkers deze maand vaker dan 2 keer ziek']].filter(([n])=>n).map(([n,text])=>n+' × '+text);
+ const notes=odd.length?'<p><b>Opvallend</b><br>'+odd.map(h).join('<br>')+'</p>':'';
+ return card('Weekoverzicht week '+weekNumber(week),status+rows.join('')+notes+button('Uren bekijken','page','reviews'));
+}
 export function todayPage(db,actor){
  const day=today(),mine=db.shifts.filter(s=>!s.deadline&&s.user===actor.id).sort(sortDate);
  const hero='<section class="hero"><div class="jungle"></div><div class="herocontent"><p>'+h(dateLabel(day))
   +'</p><h1>Hoi, '+h(actor.name.split(' ')[0])+'!</h1></div></section>';
- return hero+myShift(db,actor,mine,day)+todoCards(db,actor,mine,day)+restCards(db,actor,mine,day);
+ return hero+myShift(db,actor,mine,day)+todoCards(db,actor,mine,day)+restCards(db,actor,mine,day)
+  +(actor.role==='admin'?weekCard(db,day):'');
 }
