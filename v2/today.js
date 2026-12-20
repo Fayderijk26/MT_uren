@@ -1,8 +1,8 @@
 import {today,leads,ownTodo,toReview,offersFor,teamMissing,busy,ended,extraToDecide,sickList,sickToDecide,
- tracksHours,mustRead,monday,holidayNotices,add,partiesOn,partyStaff,toiletList,weekOverview} from './model.js';
+ tracksHours,mustRead,monday,holidayNotices,add,partiesOn,partyStaff,toiletList,weekOverview,
+ weekNumber} from './model.js';
 import {card,line,name,clock,dateLabel,button,sortDate,requestName,requestChip,requestLength,chip,h,sickButton,
  leaveNames,sickStatus,sickDecision,partyText,duration,facts,verdict} from './view.js';
-import {weekNumber} from './weekly.js';
 import {askText,reasonText,offerTitle} from './offers.js';
 import {reviewRow,missingRow,missingByPerson} from './hours.js';
 // Eigen dienst: status als label; knop om in te vullen, aan te passen of te bekijken, en Ziek melden.

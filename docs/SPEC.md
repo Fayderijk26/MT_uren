@@ -494,6 +494,22 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
   Functie `monthCheck`; het afsluiten gebruikt dezelfde controles.
 - Dezelfde cijfers komen later in de mails aan de bedrijfsleider (ronde 8e en 11).
 
+### Mailteksten (plan livegang stap 2 van de vervolgstappen, 20 december 2026)
+
+- `v2/mails.js` maakt onderwerp, tekst en HTML van de mails aan de bedrijfsleider. Nog niets wordt verstuurd: dat
+  doet straks de server (wanneer, naar wie, opnieuw proberen). Het bestand gebruikt alleen `model.js`.
+- Weekmail (maandag 08:00): `Monkey Town Uithoorn | Weekoverzicht week N`. Eerst "Actie nodig" of "Alles in orde",
+  dan wat er te doen is, dan de uren en Opvallend. Knop Open de app.
+- Twee dagen voor het einde: `Actie nodig | Maandafsluiting <maand>` (of "Alles in orde"). Herinnering vanaf de
+  1e om 09:00, alleen als de maand nog open is: `Herinnering | Maand <maand> afsluiten`.
+- Na afsluiten: `Loonadministratie <maand jaar> | Definitief V1` met aantal medewerkers, totalen, bewust niet
+  meegeteld, wie en wanneer, en of de archivering is gecontroleerd. Na een correctie:
+  `CORRECTIE loonadministratie <maand jaar> | V2` met de vorige versie, de reden, het aantal gewijzigde medewerkers
+  en het verschil in totalen, en dat deze versie de vorige vervangt.
+- Geen namen van medewerkers, geen ziektegegevens en geen bijlagen: alleen aantallen en knoppen naar de app.
+- Elke mail heeft een vaste sleutel (`week:2026-W47`, `maand-v1:2026-11`...), zodat de server hem nooit twee keer
+  verstuurt.
+
 ### Voorbereiding gedeelde versie
 
 De server controleert het sessietoken bij Supabase Auth. Alleen één actief profiel met het bijbehorende

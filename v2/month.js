@@ -1,5 +1,5 @@
 import {monthSummary,closed,mayCloseMonth,monthCheck,mayRemind,mayReview,mayEnter,lastDay,saldo,monthRecord,monthVersion,
- monthChanges} from './model.js';
+ monthChanges,fullMoment} from './model.js';
 import {button,card,line,field,name,dateLabel,moment,h,chip,clock,facts,verdict} from './view.js';
 import {tabs,remindLink} from './hours.js';
 
@@ -120,7 +120,7 @@ export function exportData(db,month){
  const shiftRow=s=>[s.staffNumber,s.name,{date:s.date},{clock:s.start},{clock:s.end},hours(s.pause),hours(s.net)];
  // Revisie: het versienummer van de afsluiting (V1, V2...); voorlopig: hoeveel versies er al waren.
  const metadata={revision:done?done.version:db.monthVersions.filter(v=>v.month===month).length,closed:!!done,
-  closedBy:done?name(db,done.by):'',closedAt:done?closedMoment(done.at):'',reason:done?.reason||''};
+  closedBy:done?name(db,done.by):'',closedAt:done?fullMoment(done.at):'',reason:done?.reason||''};
  const pay={file:'MonkeyTown-loonadministratie-'+month,metadata,sheets:[{name:'Loonadministratie',
   head:['Personeelsnummer','Achternaam en voorletters','Voornaam','Vast of oproep','Percentage','Uren gewerkt',
    'Dagen gewerkt','Ziek doorbetaald (uren)','Wachtdagen','Verlof (uren)','Bijzonder verlof betaald (uren)',
@@ -133,11 +133,6 @@ export function exportData(db,month){
  if(done?.version>1)full.sheets.push(changeSheet(db,month,done.version));
  return {pay,full};
 }
-// Tijdstip van afsluiten voor in het Excel-bestand: 1 december 2026 09:00.
-const closedMoment=iso=>{
- const part=o=>new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',...o}).format(new Date(iso));
- return part({day:'numeric',month:'long',year:'numeric'})+' '+part({hour:'2-digit',minute:'2-digit'});
-};
 // Na een correctie (V2 en verder): wat er per medewerker anders is dan in de vorige versie.
 const CHANGE_LABELS={staffNumber:'Personeelsnummer',approved:'Gewerkt',days:'Dagen gewerkt',sick:'Ziek doorbetaald',
  waitShifts:'Wachtdagen',leave:'Verlof',special:'Bijzonder verlof betaald',closedPaid:'Dicht doorbetaald',
