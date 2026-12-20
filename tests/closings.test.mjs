@@ -36,7 +36,8 @@ test('Na afsluiten wijzigt Eva personeelsnummer en achternaam van Elise: de expo
  const after=apply(db,'eva','savePerson',{...person(db,'elise'),staffNumber:'2001',lastName:'de Boer'});
  assert.deepEqual(exportData(after,'2026-11'),before);
  assert.deepEqual(rowOf(before.pay.sheets[0],'1004').slice(0,3),['1004','Bakker, E.','Elise']);
- assert.deepEqual(before.pay.metadata,{revision:1,closed:true});
+ assert.deepEqual(before.pay.metadata,{revision:1,closed:true,closedBy:'Eva G.',closedAt:'1 december 2026 09:00',
+  reason:''},'het Excel-bestand vermeldt de versie en wie wanneer afsloot');
 });
 
 test('Verandert later een berekening, dan blijven export en saldo van een afgesloten maand gelijk',t=>{
@@ -57,7 +58,7 @@ test('Eva heropent november en sluit opnieuw af: V1 blijft bewaard, V2 toont het
  assert.deepEqual(monthChanges(db,'2026-11').filter(c=>c.user==='sylvia').map(c=>[c.field,c.was,c.now]),
   [['approved',0,540],['days',0,1],['diff',-8320,-7780]],'Sylvia heeft een vast contract: ook het verschil');
  const {pay,full}=exportData(db,'2026-11');
- assert.deepEqual(pay.metadata,{revision:2,closed:true});
+ assert.deepEqual([pay.metadata.revision,pay.metadata.reason],[2,'Uren van Sylvia vergeten']);
  const diff=full.sheets.find(s=>s.name==='Verschil met V1');
  assert.deepEqual(diff.head,['Personeelsnummer','Naam','Wat','Was','Nu']);
  assert.deepEqual(diff.rows.find(r=>r[2]==='Gewerkt'),['1003','Sylvia','Gewerkt',{hours:0},{hours:540}]);
@@ -77,4 +78,21 @@ test('Oudere gegevens met een afgesloten maand zonder versie krijgen er bij het 
  db.closedMonths.push({month:'2026-11',staff:['elise'],by:'eva',at:'2026-12-01T08:00:00.000Z'});
  fileClosing(db,db.closedMonths[0]);
  assert.deepEqual([version(db,1).by,version(db,1).rows.map(r=>r.user)],['eva',['elise']]);
+});
+
+test('Het maandoverzicht van een afgesloten maand toont de cijfers uit de afsluitversie',t=>{
+ const db=closed(t);
+ db.hours['elise-2026-11-16'].end='12:00';
+ db.people.find(p=>p.id==='elise').name='Elise Nieuw';
+ const html=monthPage(db,person(db,'eva'),{month:'2026-11'});
+ assert.match(html,/<td>Elise B<\/td><td>9u<\/td>/,'naam en uren zoals bij afsluiten');
+ assert.doesNotMatch(html,/Elise Nieuw/);
+ assert.match(html,/Niet meegeteld \(\d+\)/);
+ assert.doesNotMatch(html,/Nog open|data-act="entry"/,'na afsluiten geen knoppen om uren in te vullen');
+});
+
+test('Een open maand zonder versie: het Excel-bestand zegt voorlopig, zonder afsluiter',t=>{
+ at(t,'2026-11-26T12:00:00+01:00');
+ assert.deepEqual(exportData(pilotRoster(),'2026-11').pay.metadata,
+  {revision:0,closed:false,closedBy:'',closedAt:'',reason:''});
 });
