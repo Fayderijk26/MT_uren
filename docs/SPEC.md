@@ -510,6 +510,16 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 - Elke mail heeft een vaste sleutel (`week:2026-W47`, `maand-v1:2026-11`...), zodat de server hem nooit twee keer
   verstuurt.
 
+### Gegevensversie (plan livegang 2.4, 20 december 2026)
+
+- Nieuw veld `schemaVersion` in `db` (nu 1, `SCHEMA` in `model.js`). `migrate(db)` vult ontbrekende lijsten aan,
+  zet `active` en `phone` bij een persoon, geeft een afgesloten maand zonder afsluitversie alsnog versie 1 en zet
+  de gegevensversie. Twee keer omzetten verandert niets.
+- `migrate` draait bij elk laden in de browser, straks ook op de server en bij het terugzetten van een back-up.
+- Gegevens van een nieuwere versie van de app worden geweigerd ("Vernieuw de pagina").
+- Verandert later de opbouw van `db`, dan: `SCHEMA` verhogen en de omzetting in `migrate` zetten, met een test.
+  Wat alleen voor de demogegevens is (proefdata aanvullen), blijft in `app.js`.
+
 ### Voorbereiding gedeelde versie
 
 De server controleert het sessietoken bij Supabase Auth. Alleen één actief profiel met het bijbehorende

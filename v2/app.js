@@ -1,5 +1,5 @@
 import {pilotRoster,migratePilot} from './pilot.js';
-import {fileClosing} from './model.js';
+import {migrate} from './model.js';
 import {calendarPage} from './calendar.js';
 import {ic} from '../ui.js';
 import {weekPage} from './week.js';
@@ -22,16 +22,11 @@ const read=()=>{
   if(r.end==='23:59')r.end='18:00';
  }
  migratePilot(data);
- // Oudere demogegevens: nieuwe lijsten en contracturen uit de proefdata aanvullen.
- data.normOverrides??=[];data.closedMonths??=[];data.monthReopens??=[];data.saldoCorrections??=[];
- data.leaveCorrections??=[];data.days??=[];data.weeklies??=[];data.periods??=[];data.parties??=[];
- // Afsluitversies (plan livegang 1.1): een afgesloten maand uit oudere gegevens krijgt alsnog versie 1.
- data.monthVersions??=[];
- for(const c of [...data.closedMonths].sort((a,b)=>a.month.localeCompare(b.month)))if(!c.version)fileClosing(data,c);
+ // Oudere demogegevens: contracturen en werkplekken uit de proefdata aanvullen.
  for(const p of data.people){
   p.contractHours??=pilotRoster().people.find(x=>x.id===p.id)?.contractHours;
   p.contract??=pilotRoster().people.find(x=>x.id===p.id)?.contract||(p.contractHours>0?'vast':'uren');
-  p.active??=true;p.phone??='';p.areas??=pilotRoster().people.find(x=>x.id===p.id)?.areas||['Vloer'];
+  p.areas??=pilotRoster().people.find(x=>x.id===p.id)?.areas||['Vloer'];
  }
  // Ronde 10: Mieke (leiding zonder urenregistratie) ontbreekt in oudere demogegevens; zet haar erbij met haar diensten.
  if(!data.people.some(p=>p.id==='mieke')){
@@ -44,6 +39,8 @@ const read=()=>{
   const own=data.people.find(p=>p.id===s.user)?.areas||['Vloer'];
   if(!own.includes(s.area))s.area=own[0];
  }
+ // Lijsten, gegevensversie en afsluitversies: dezelfde omzetting als straks op de server (plan livegang 2.4).
+ migrate(data);
  if(JSON.stringify(data)!==stored)localStorage.setItem(key,JSON.stringify(data));
  return data;
 };
