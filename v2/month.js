@@ -1,5 +1,5 @@
 import {monthSummary,closed,mayCloseMonth,monthCheck,mayRemind,mayReview,mayEnter,lastDay,saldo,monthRecord,monthVersion,
- monthChanges,fullMoment} from './model.js';
+ monthChanges,fullMoment,saldoGaps} from './model.js';
 import {button,card,line,field,name,dateLabel,moment,h,chip,clock,facts,verdict} from './view.js';
 import {tabs,remindLink} from './hours.js';
 
@@ -41,23 +41,42 @@ const longDate=day=>new Intl.DateTimeFormat('nl-NL',{day:'numeric',month:'long',
 // Welke versie geldt, en of het een correctie is (plan livegang 1.2).
 function versionNote(db,month){
  const done=monthVersion(db,month),list=db.monthVersions.filter(v=>v.month===month);
- if(done)return '<p>Versie '+done.version+(done.version>1?' · gecorrigeerd: '+h(done.reason):'')+'.</p>';
+ // De reden alleen als die er is: medewerkers krijgen hem niet mee (viewFor).
+ const fixed=done?.version>1?' · gecorrigeerd'+(done.reason?': '+h(done.reason):''):'';
+ if(done)return '<p>Versie '+done.version+fixed+'.</p>';
  return list.length?'<p>Eerder afgesloten (versie '+list.length+') en heropend. Afsluiten maakt versie '
   +(list.length+1)+'.</p>':'';
 }
+// Na een correctie van een eerdere maand terwijl een latere al is afgesloten: bij wie het saldo nu afwijkt van die
+// afsluiting. Op de gecorrigeerde maand en op de open maanden erna.
+const monthYear=month=>new Intl.DateTimeFormat('nl-NL',{month:'long',year:'numeric',timeZone:'UTC'})
+ .format(new Date(month+'-15T12:00:00Z'));
+function saldoNote(db,month){
+ const gaps=saldoGaps(db),done=monthVersion(db,month);
+ if(!gaps||month===gaps.month||!!done!==(month<gaps.month))return '';
+ const who=gaps.rows.map(r=>h(r.name)+' ('+(r.now>r.was?'+':'')+short(r.now-r.was)+')').join(', ');
+ const list='af van de afsluiting van '+monthYear(gaps.month)+' bij: '+who+'.';
+ return '<p class="notice">'+(done?'Deze maand is gecorrigeerd nadat '+monthYear(gaps.month)
+  +' al was afgesloten. Het saldo wijkt daardoor '+list+' Het verschil telt mee in de eerstvolgende open maand.'
+  :'Na een correctie van een eerdere maand wijkt het saldo '+list
+  +' Het verschil telt mee in het saldo van deze maand.')+'</p>';
+}
 // Maandcheck (plan livegang 5): wat het afsluiten nog tegenhoudt. Dezelfde cijfers komen later in de mail.
-function checkCard(db,month){
+function checkCard(db,actor,month){
  const c=monthCheck(db,month);
  const counts=[['Uren ontbreken',c.missing],['Te beoordelen',c.pending],['Aanpassing gevraagd',c.returned],
   ['Ziek, wacht op besluit',c.sick]].filter(([,n])=>n);
  const problems=c.problems.map(p=>'<p class="notice">'+h(p)+'</p>').join('');
- return card('Maandcheck',verdict(c.todo,'Alles in orde: de maand kan worden afgesloten.',
-  'Nog '+c.todo+(c.todo===1?' punt':' punten')+' voor het afsluiten.')+(counts.length?facts(counts):'')+problems);
+ return card('Maandcheck',verdict(c.todo,mayCloseMonth(db,actor,month)
+  ?'Alles in orde: de maand kan worden afgesloten.'
+  :'Alle registraties zijn bijgewerkt. Je kunt deze maand vanaf '+longDate(lastDay(month))+' afsluiten.',
+  'Nog '+c.todo+(c.todo===1?' punt':' punten')+' voor het afsluiten.')+(counts.length?facts(counts):'')+problems
+  +saldoNote(db,month));
 }
 function statusCard(db,actor,month){
  const done=db.closedMonths.find(c=>c.month===month);
  if(done)return card('Afgesloten','<p>Afgesloten door '+h(name(db,done.by))+' · '+h(moment(done.at))+'.</p>'
-  +versionNote(db,month)
+  +versionNote(db,month)+saldoNote(db,month)
   +'<p>Uren van deze maand kunnen niet meer worden ingevuld, aangepast of goedgekeurd.</p>'
   +button('Noodknop: maand heropenen','reopenMonth',month));
  const intro='<p>Na afsluiten liggen de uren van deze maand vast.</p>'+versionNote(db,month);
@@ -94,7 +113,7 @@ export function monthPage(db,actor,view){
  if(!done){
   const openRows=open.map(o=>openRow(db,actor,o));
   html+=card('Nog open ('+open.length+')',openRows.join('')||'<p>Alle uren van deze maand zijn goedgekeurd.</p>');
-  html+=checkCard(db,month);
+  html+=checkCard(db,actor,month);
  }
  html+=statusCard(db,actor,month);
  html+=card('Exports','<p>Alleen goedgekeurde uren. Uren staan als decimaal getal (6,50).</p>'
@@ -134,12 +153,17 @@ export function exportData(db,month){
  return {pay,full};
 }
 // Na een correctie (V2 en verder): wat er per medewerker anders is dan in de vorige versie.
-const CHANGE_LABELS={staffNumber:'Personeelsnummer',approved:'Gewerkt',days:'Dagen gewerkt',sick:'Ziek doorbetaald',
- waitShifts:'Wachtdagen',leave:'Verlof',special:'Bijzonder verlof betaald',closedPaid:'Dicht doorbetaald',
- unpaid:'Onbetaald vrij',overtime:'Overuren ingezet',norm:'Norm',diff:'Verschil'};
-const COUNTS=['staffNumber','days','waitShifts'];
+const CHANGE_LABELS={staffNumber:'Personeelsnummer',lastName:'Achternaam',initials:'Voorletters',
+ firstName:'Voornaam',contract:'Contract',contractHours:'Contracturen per week',approved:'Gewerkt',
+ days:'Dagen gewerkt',sick:'Ziek doorbetaald',waitShifts:'Wachtdagen',leave:'Verlof',special:'Bijzonder verlof betaald',
+ closedPaid:'Dicht doorbetaald',unpaid:'Onbetaald vrij',overtime:'Overuren ingezet',norm:'Norm',diff:'Verschil',
+ saldoStart:'Saldo begin maand',saldoEnd:'Saldo eind maand',vacationStart:'Vakantiedagen begin maand',
+ vacationEnd:'Vakantiedagen eind maand'};
+// Deze velden zijn minuten en worden uren (6,50); de rest blijft zoals hij is (tekst of aantal).
+const MINUTES=['approved','sick','leave','special','closedPaid','unpaid','overtime','norm','diff','saldoStart',
+ 'saldoEnd'];
 function changeSheet(db,month,version){
- const value=(field,v)=>v===null?'':COUNTS.includes(field)?v:{hours:v};
+ const value=(field,v)=>v===null?'':MINUTES.includes(field)?{hours:v}:v;
  return {name:'Verschil met V'+(version-1),head:['Personeelsnummer','Naam','Wat','Was','Nu'],
   rows:monthChanges(db,month).map(c=>[c.staffNumber,c.name,CHANGE_LABELS[c.field],value(c.field,c.was),
    value(c.field,c.now)])};

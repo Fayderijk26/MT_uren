@@ -77,7 +77,7 @@ test('Na afsluiten: Definitief V1 met totalen, afsluiter en tijd; pas "gearchive
  assert.doesNotMatch(all(done),names);
 });
 
-test('Na een correctie: CORRECTIE V2, met de vorige versie, de reden en wat er anders is',t=>{
+test('Na een correctie: CORRECTIE V2, met de vorige versie en wat er anders is; de reden staat in de app',t=>{
  let db=closed(t);
  db=apply(db,'eva','reopenMonth',{month:'2026-11',reason:'Uren vergeten'});
  db=apply(db,'eva','hours',{id:'sylvia-2026-11-17',start:'08:30',end:'18:00',pause:30});
@@ -86,6 +86,7 @@ test('Na een correctie: CORRECTIE V2, met de vorige versie, de reden en wat er a
  assert.equal(m.key,'maand-v2:2026-11');
  assert.equal(m.subject,'CORRECTIE loonadministratie november 2026 | V2');
  assert.match(m.text,/^Er bestaat een eerdere versie \(V1 van 1 december 2026 09:00\)\. Deze versie vervangt V1 voor de verwerking\./);
- assert.match(m.text,/Reden: Uren vergeten\nGewijzigde medewerkers: 1\nGewerkt: 18,00 → 27,00 uur/);
+ assert.match(m.text,/De reden van de correctie staat in de app\.\nGewijzigde medewerkers: 1\n/);
+ assert.match(m.text,/\nGewerkt: 18,00 → 27,00 uur/);
  assert.doesNotMatch(all(m),names);
 });
