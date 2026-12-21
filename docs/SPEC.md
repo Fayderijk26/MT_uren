@@ -543,3 +543,14 @@ eigen leidingdagen. De demo blijft lokaal. Er is nog geen live koppeling of keuz
 Het opslaan controleert de versie van het geopende scherm. Bij een conflict vernieuwt de gebruiker
 eerst de pagina. De echte opslag moet vergelijken en schrijven in één transactie.
 Zie server/session.js en tests/server.test.mjs voor de proef met twee gelijktijdige acties.
+
+### Demo december (21 december 2026)
+
+- De app laadt de demo `demoDecember()` uit `v2/pilot.js` (opslagnaam `monkeytown-demo-dec2026`). Dezelfde
+  nepmedewerkers en vaste roosters, vanaf 2 november tot en met 31 december. Eva heeft in de demo 18 contracturen
+  (2 vaste dagen).
+- November is afgesloten (versie 1, op 1 december), met één niet ingevulde dienst die bewust niet meetelde.
+- December tot en met 20 december: bijna alles goedgekeurd. Open: 3 uren te beoordelen, 1 keer aanpassing gevraagd,
+  2 diensten zonder uren, 1 ziekmelding zonder besluit (Iris, 10 december) en 1 doorbetaald (Sylvia, 2 december).
+  Verlof: Elise op 24 december goedgekeurd, Sylvia vraagt 30 december aan. Vanaf 21 december alleen rooster.
+- `pilotRoster()` (de novemberset) blijft voor de tests.

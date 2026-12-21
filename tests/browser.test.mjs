@@ -45,7 +45,7 @@ test('Eva plant nieuwe contracturen, ziet de huidige uren en kan de ingangsdatum
  const fields={name:'Elise B',contract:'vast',contractHours:'32',areas:'Keuken',tracksHours:'yes',
   role:'employee',contractFrom:'2027-01-01',employedFrom:'',employedThrough:''};
  events.submit[0]({preventDefault(){},target:{dataset:{op:'savePerson',id:'elise'},fields,elements:{}}});
- await navigator.locks?.request('monkeytown-pilot-nov2026',()=>{});
+ await navigator.locks?.request('monkeytown-demo-dec2026',()=>{});
  assert.equal(dialog.open,false,dialog.innerHTML.slice(0,200));
  assert.equal(JSON.parse(stored).people.find(p=>p.id==='elise').contractHours,32);
  assert.match(app.innerHTML,/Elise B[^]*?24 uur per week[^]*?01-01-2027[^]*?32 uur per week/);

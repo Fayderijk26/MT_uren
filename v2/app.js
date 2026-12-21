@@ -1,4 +1,4 @@
-import {pilotRoster,migratePilot} from './pilot.js';
+import {pilotRoster,migratePilot,demoDecember} from './pilot.js';
 import {migrate} from './model.js';
 import {calendarPage} from './calendar.js';
 import {ic} from '../ui.js';
@@ -14,8 +14,9 @@ import {hoursPage} from './hours.js';
 import {monthPage,exportData} from './month.js';
 import {dialogs} from './dialogs.js';
 
-const key='monkeytown-pilot-nov2026', modal=document.querySelector('#dialog');
-if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(pilotRoster()));
+// Demo van december 2026 (nieuwe naam: wie de app opent, krijgt de verse demo; de oude proefdata blijft staan).
+const key='monkeytown-demo-dec2026', modal=document.querySelector('#dialog');
+if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(demoDecember()));
 const read=()=>{
  const stored=localStorage.getItem(key),data=JSON.parse(stored);
  for(const r of [...data.rules,...data.extra]){
