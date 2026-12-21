@@ -158,6 +158,8 @@ export function weekOverview(db,week,day=today()){
  const approved=done.reduce((sum,s)=>sum+net(db.hours[s.id]),0);
  const missingCount=missing(db,{role:'admin'},day).filter(m=>inWeek(m.shift.date)).length;
  const [pending,returned]=[status('pending').length,status('returned').length],requests=openRequests(db);
+ // Ziekmeldingen tot en met deze week die nog op een besluit wachten (net als in de maandcheck).
+ const sickWaiting=sickToDecide(db).filter(s=>s.date<=end).length;
  // Wat uit eerdere weken (in een open maand) nog open staat, telt ook als actie: anders lijkt alles in orde.
  const before=s=>s.date<week&&!closed(db,s.date)&&!s.deadline&&tracksHours(db,s.user,s.date);
  const older=missing(db,{role:'admin'},day).filter(m=>m.shift.date<week).length
@@ -167,8 +169,8 @@ export function weekOverview(db,week,day=today()){
  const deviations={times:done.filter(s=>!s.unplanned&&Math.abs(gross(db.hours[s.id])-gross(s))>60).length,
   unplanned:shifts.filter(s=>s.unplanned).length,
   sickOften:new Set(sick.filter(u=>sick.filter(x=>x===u).length>2)).size};
- return {week,planned,approved,diff:approved-planned,missing:missingCount,pending,returned,requests,older,deviations,
-  todo:missingCount+pending+returned+requests+older};
+ return {week,planned,approved,diff:approved-planned,missing:missingCount,pending,returned,requests,older,
+  sick:sickWaiting,deviations,todo:missingCount+pending+returned+requests+older+sickWaiting};
 }
 // Maandcheck (plan livegang 5): wat het afsluiten van deze maand nog tegenhoudt of aandacht vraagt.
 export function monthCheck(db,month,day=today()){
@@ -632,6 +634,18 @@ export function fileClosing(db,entry){
  const next=add(lastDay(month),1).slice(0,7);
  for(const r of version.rows)r.saldoEnd=saldo(db,r.user,next,month+'-01');
 }
+// Wordt een eerdere maand gecorrigeerd nadat een latere al is afgesloten, dan klopt het vastgelegde eindsaldo
+// van die latere maand niet meer met het saldo nu. Het saldo nu is juist; dit maakt het verschil zichtbaar.
+// Geeft de laatst afgesloten maand met per medewerker het vastgelegde (was) en het actuele (now) saldo, of null.
+export function saldoGaps(db){
+ const last=db.closedMonths.map(c=>c.month).sort().at(-1),kept=last&&monthVersion(db,last);
+ if(!kept)return null;
+ const next=add(lastDay(last),1).slice(0,7);
+ const rows=kept.rows.filter(r=>r.saldoEnd!==null)
+  .map(r=>({user:r.user,name:r.name,was:r.saldoEnd,now:saldo(db,r.user,next,last+'-01')}))
+  .filter(r=>r.now!==null&&r.now!==r.was);
+ return rows.length?{month:last,rows}:null;
+}
 // Gegevensversie (plan livegang 2.4). Verandert de opbouw van db, verhoog dan SCHEMA en zet de omzetting hieronder.
 // migrate draait bij elk laden (browser en straks de server) en ook bij het terugzetten van een oude back-up.
 export const SCHEMA=1;
@@ -646,14 +660,17 @@ export function migrate(db){
  db.schemaVersion=SCHEMA;
  return db;
 }
-// Wat er is veranderd tussen de laatste twee versies van een maand, per medewerker en per kolom.
+// Wat er is veranderd tussen de laatste twee versies van een maand, per medewerker en per kolom: alles wat in de
+// exports staat (persoonsgegevens, contract, uren, saldo en vakantiedagen).
+const COMPARED=['staffNumber','lastName','initials','firstName','contract','contractHours',...RECORD,'saldoStart',
+ 'saldoEnd','vacationStart','vacationEnd'];
 export function monthChanges(db,month){
  const list=db.monthVersions.filter(v=>v.month===month);
  if(list.length<2)return [];
  const [was,now]=list.slice(-2),find=(v,user)=>v.rows.find(r=>r.user===user)||{};
  return [...new Set([...was.rows,...now.rows].map(r=>r.user))].flatMap(user=>{
   const a=find(was,user),b=find(now,user);
-  return ['staffNumber',...RECORD].filter(k=>(a[k]??null)!==(b[k]??null)).map(field=>({user,
+  return COMPARED.filter(k=>(a[k]??null)!==(b[k]??null)).map(field=>({user,
    name:b.name||a.name,staffNumber:b.staffNumber??a.staffNumber,field,was:a[field]??null,now:b[field]??null}));
  });
 }
@@ -1441,8 +1458,9 @@ export function viewFor(db,actor){
   normOverrides:db.normOverrides.filter(own),leaveCorrections:db.leaveCorrections.filter(own),
   saldoCorrections:db.saldoCorrections.filter(own),monthReopens:[],
   closedMonths:db.closedMonths.map(({month,staff,version})=>({month,staff:staff?.filter(id=>id===actor.id),version})),
-  monthVersions:db.monthVersions.map(v=>({...v,rows:v.rows.filter(own),shifts:v.shifts.filter(own),
-   skipped:v.skipped.filter(own)})),
+  // Zonder reden en afsluiter: die vrije tekst kan over anderen gaan.
+  monthVersions:db.monthVersions.map(v=>({month:v.month,version:v.version,at:v.at,rows:v.rows.filter(own),
+   shifts:v.shifts.filter(own),skipped:v.skipped.filter(own)})),
   days:db.days,periods:db.periods,parties:db.parties,published:db.published
  };
 }

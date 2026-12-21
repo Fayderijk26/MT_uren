@@ -56,7 +56,8 @@ test('Eva heropent november en sluit opnieuw af: V1 blijft bewaard, V2 toont het
  assert.deepEqual(version(db,1),v1,'versie 1 is niet veranderd');
  assert.deepEqual([version(db,2).reason,db.closedMonths[0].version],['Uren van Sylvia vergeten',2]);
  assert.deepEqual(monthChanges(db,'2026-11').filter(c=>c.user==='sylvia').map(c=>[c.field,c.was,c.now]),
-  [['approved',0,540],['days',0,1],['diff',-8320,-7780]],'Sylvia heeft een vast contract: ook het verschil');
+  [['approved',0,540],['days',0,1],['diff',-8320,-7780],['saldoEnd',-8320,-7780]],
+  'Sylvia heeft een vast contract: ook het verschil en het saldo');
  const {pay,full}=exportData(db,'2026-11');
  assert.deepEqual([pay.metadata.revision,pay.metadata.reason],[2,'Uren van Sylvia vergeten']);
  const diff=full.sheets.find(s=>s.name==='Verschil met V1');

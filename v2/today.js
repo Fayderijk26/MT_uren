@@ -162,7 +162,7 @@ function weekCard(db,day){
   'Actie nodig: '+o.todo+(o.todo===1?' punt.':' punten.'));
  const rows=[['Ingepland',duration(o.planned)],['Gewerkt en goedgekeurd',duration(o.approved)],
   ['Verschil',duration(o.diff)],['Uren ontbreken',o.missing],['Te beoordelen',o.pending],
-  ['Aanpassing gevraagd',o.returned],['Open aanvragen',o.requests]];
+  ['Aanpassing gevraagd',o.returned],['Ziek, wacht op besluit',o.sick],['Open aanvragen',o.requests]];
  if(o.older)rows.push(['Nog open uit eerdere weken',o.older]);
  const odd=[[d.times,'gewerkt wijkt meer dan 1 uur af van het rooster'],[d.unplanned,'niet ingeplande diensten'],
   [d.sickOften,'medewerkers deze maand vaker dan 2 keer ziek']].filter(([n])=>n).map(([n,text])=>n+' × '+text);

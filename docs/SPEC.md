@@ -472,7 +472,15 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
   wijziging van naam, personeelsnummer, contract of rekenregel verandert ze dus niet.
 - Heropenen houdt de versie bewaard. Opnieuw afsluiten maakt de volgende versie. De uitgebreide export heeft dan
   een tabblad "Verschil met V1" (wat per medewerker anders is). Het maandoverzicht toont de versie en de reden.
-- De gedeelde versie geeft een medewerker alleen de eigen regels van een versie.
+- De gedeelde versie geeft een medewerker alleen de eigen regels van een versie, zonder reden en zonder afsluiter
+  (21 december: de reden is vrije tekst die over anderen kan gaan).
+- Het tabblad "Verschil met V1" vergelijkt alles wat in de exports staat: personeelsnummer, namen, contract,
+  contracturen, alle uren, saldo begin en eind, en vakantiedagen begin en eind (21 december).
+- **Correctie van een eerdere maand terwijl een latere al is afgesloten** (21 december). Het saldo nu is juist; het
+  vastgelegde eindsaldo van de latere maand blijft zoals het was. Het verschil wordt niet nog eens geboekt (dan
+  telt het dubbel), maar wel gemeld: op de gecorrigeerde maand, in de Maandcheck van de open maanden erna (met
+  namen en het verschil) en in de correctiemail (alleen het aantal). Functie `saldoGaps` in `model.js`. Sluit de
+  eerstvolgende maand af, dan verdwijnt de melding, want die afsluiting heeft het juiste saldo.
 - Oudere gegevens met een afgesloten maand zonder versie krijgen bij het laden alsnog versie 1.
 - Ook de tabel in het maandoverzicht komt bij een afgesloten maand uit de versie. Daaronder staan Afgesloten en
   Exports, en onderaan "Niet meegeteld" (de diensten die bij afsluiten bewust niet meetelden, zonder knoppen).
@@ -483,7 +491,7 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
 
 - De bedrijfsleider ziet op Vandaag het **Weekoverzicht** van vorige week (maandag tot en met zondag): ingepland
   (geplande diensten met de pauze volgens de regel), gewerkt en goedgekeurd, het verschil, uren die ontbreken, te
-  beoordelen, aanpassing gevraagd en open aanvragen. Bovenaan "Actie nodig: X punten" of "Alles in orde, je hoeft
+  beoordelen, aanpassing gevraagd, ziek zonder besluit (tot en met die week) en open aanvragen. Bovenaan "Actie nodig: X punten" of "Alles in orde, je hoeft
   niets te doen". Alleen wie uren bijhoudt, geen stand-by. Functie `weekOverview` in `model.js`.
   Staat er uit een eerdere week (in een open maand) nog iets open, dan telt dat mee als "Nog open uit eerdere
   weken". Anders zou er "Alles in orde" staan terwijl er nog werk ligt.
@@ -491,7 +499,9 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
   ingeplande diensten, en het aantal medewerkers dat in die maand vaker dan 2 keer ziek is (zonder namen).
 - In het Maandoverzicht staat bij een open maand de **Maandcheck**: wat het afsluiten nog tegenhoudt (ontbreekt,
   te beoordelen, aanpassing gevraagd, ziek zonder besluit, problemen met personeelsnummers of overlappende uren).
-  Functie `monthCheck`; het afsluiten gebruikt dezelfde controles.
+  Functie `monthCheck`; het afsluiten gebruikt dezelfde controles. Is alles bijgewerkt maar de maand nog niet om,
+  dan staat er "Alle registraties zijn bijgewerkt. Je kunt deze maand vanaf <laatste dag> afsluiten." Geen
+  emoji's of iconen in deze teksten: strak en zakelijk.
 - Dezelfde cijfers komen later in de mails aan de bedrijfsleider (ronde 8e en 11).
 
 ### Mailteksten (plan livegang stap 2 van de vervolgstappen, 20 december 2026)
@@ -504,8 +514,11 @@ Hieronder per deelronde wat er gebouwd wordt, in deze volgorde. Elke deelronde i
   1e om 09:00, alleen als de maand nog open is: `Herinnering | Maand <maand> afsluiten`.
 - Na afsluiten: `Loonadministratie <maand jaar> | Definitief V1` met aantal medewerkers, totalen, bewust niet
   meegeteld, wie en wanneer, en of de archivering is gecontroleerd. Na een correctie:
-  `CORRECTIE loonadministratie <maand jaar> | V2` met de vorige versie, de reden, het aantal gewijzigde medewerkers
-  en het verschil in totalen, en dat deze versie de vorige vervangt.
+  `CORRECTIE loonadministratie <maand jaar> | V2` met de vorige versie, het aantal gewijzigde medewerkers, het
+  verschil in totalen, eventueel de saldomelding, en dat deze versie de vorige vervangt. De reden staat niet in de
+  mail ("De reden van de correctie staat in de app."), want het is vrije tekst.
+- De twee downloadknoppen gaan elk naar hun eigen export: `?maand=2026-11&versie=2&export=loon` of
+  `export=uitgebreid`. Na inloggen geeft de app (straks de server) het bestand.
 - Geen namen van medewerkers, geen ziektegegevens en geen bijlagen: alleen aantallen en knoppen naar de app.
 - Elke mail heeft een vaste sleutel (`week:2026-W47`, `maand-v1:2026-11`...), zodat de server hem nooit twee keer
   verstuurt.
